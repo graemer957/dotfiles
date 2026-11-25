@@ -67,19 +67,23 @@ CLAUDE_MD = re.compile(r"/CLAUDE\.md$")
 REFUTE_COMMAND = "<command-name>/refute</command-name>"
 REFUTE_LOG = Path(__file__).resolve().parent.parent / "skills/refute/refute_log.py"
 
+# A skill's `runs/` directory holds a script's state between steps, not text
+# any session loads.
+NOT_RUN_STATE = r"(?!skills/[^/\s'\"]+/runs/)"
+
 INSTRUCTION_PATHS = (
     re.compile(r"/SKILL\.md$"),
     re.compile(r"/CLAUDE\.md$"),
-    re.compile(r"/\.claude/(skills|rules|hooks)/"),
-    re.compile(r"/dot_claude/(skills|rules|hooks)/"),
+    re.compile(rf"/\.claude/{NOT_RUN_STATE}(skills|rules|hooks)/"),
+    re.compile(rf"/dot_claude/{NOT_RUN_STATE}(skills|rules|hooks)/"),
 )
 
 # Same set, anchored at a path boundary for scanning a Bash command string.
 COMMAND_PATHS = (
     re.compile(r"(?:^|[\s/'\"=(])SKILL\.md\b"),
     re.compile(r"(?:^|[\s/'\"=(])CLAUDE\.md\b"),
-    re.compile(r"(?:^|[\s/'\"=(])\.claude/(skills|rules|hooks)/"),
-    re.compile(r"(?:^|[\s/'\"=(])dot_claude/(skills|rules|hooks)/"),
+    re.compile(rf"(?:^|[\s/'\"=(])\.claude/{NOT_RUN_STATE}(skills|rules|hooks)/"),
+    re.compile(rf"(?:^|[\s/'\"=(])dot_claude/{NOT_RUN_STATE}(skills|rules|hooks)/"),
 )
 
 MUTATING = re.compile(

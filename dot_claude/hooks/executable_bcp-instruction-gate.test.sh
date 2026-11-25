@@ -151,6 +151,11 @@ bash_case "rumdl check (no --fix)"     "rumdl check -d MD013 /home/g/dev/work/.c
 bash_case "curl without -o"            "curl -sSL https://x/y | head -5 # see .claude/skills/x/SKILL.md" "$WITHOUT_BCP" "fall-through"
 bash_case "redirect to scratchpad, skill named" "nu /home/g/dev/work/.claude/skills/x/inventory.nu > /tmp/claude-1000/s/out.json" "$WITHOUT_BCP" "fall-through"
 bash_case "tee to scratchpad, skill named"      "nu /home/g/dev/work/.claude/skills/x/inventory.nu | tee /tmp/claude-1000/s/out.json" "$WITHOUT_BCP" "fall-through"
+# A skill's runs/ directory is a script's state, not an instruction file.
+bash_case "heredoc into a skill's run state" $'D=/home/g/dev/work/.claude/skills/x/runs/r-1\ncat > $D/spec.json <<\'EOF\'\n{}\nEOF' "$WITHOUT_BCP" "fall-through"
+bash_case "script handed its run state"   "python3 /tmp/x.py --out /home/g/dev/work/.claude/skills/x/runs/r-1/42" "$WITHOUT_BCP" "fall-through"
+test_case "Write into a skill's run state" Write "/home/g/dev/work/.claude/skills/x/runs/r-1/spec.json" "$WITHOUT_BCP" "fall-through"
+bash_case "redirect into a runs/ skill file" "echo x > /home/g/dev/work/.claude/skills/runs/SKILL.md" "$WITHOUT_BCP" "deny"
 
 # Bash: running a script kept under a skills or hooks folder is not an edit,
 # unless an argument names an instruction path or the script's own text does.
