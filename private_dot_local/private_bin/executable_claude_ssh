@@ -9,6 +9,9 @@
 # The name it is called by picks the mode:
 #   claude_ssh [--shared]  GIT_SSH_COMMAND: this host's GitHub-only key, then ssh
 #   claude_sign            gpg.ssh.program: the work signing key, then ssh-keygen
+#   claude_keys [--renew]  for people: which agents the log says still hold keys, until when;
+#                          --renew first reloads both keys into the jobs' shared agent for a
+#                          fresh SHARED_LIFETIME, one 1Password prompt at a time Graeme picks
 #   gh_ssh                 claude_ssh, by its name in sessions started before v0.3
 #
 # --shared, and every claude_sign call, means the agent is one that jobs share:
@@ -28,6 +31,7 @@ SHARED_LIFETIME=1h
 WORK="$HOME/dev/work"
 LOG="$HOME/.local/state/claude_ssh/log"   # one line per event; its kind is the word after the timestamp
 LOCK="${XDG_RUNTIME_DIR:-/tmp}/claude_ssh-$UID.lock"   # the shared agent's loads, one at a time, on fd 9
+SHARED_AGENT="${XDG_RUNTIME_DIR:-/tmp}/graemlin-ssh-agent.socket"   # where graemlin's socket unit listens; --renew only
 OP_SSH_SIGN=/opt/1Password/op-ssh-sign
 
 auth_name="claude-${HOSTNAME%%.*}"   # short hostname, as chezmoi's .chezmoi.hostname
@@ -39,6 +43,7 @@ NOTE='GitHub only - never in `authorized_keys`'
 
 me=${0##*/}
 shared=
+renew=   # load even a key the agent holds: re-adding it restarts its lifetime
 ctx=
 
 log() {
@@ -134,7 +139,7 @@ load() {
         regenerated="If it was regenerated in 1Password: Graeme runs 'chezmoi apply' (it rewrites $pub and git's user.signingkey together) and replaces the key on GitHub."
         read_pub "$pub" || die "$pub is missing or unusable; Graeme runs 'chezmoi apply' to write it."
     fi
-    is_loaded "$pub" && return
+    [[ -z $renew ]] && is_loaded "$pub" && return
 
     before=$(ssh-add -L 2>/dev/null)
     budget "${2:-$MAX_PROMPT}"
@@ -228,8 +233,73 @@ run_sign() {
     exit "$rc"
 }
 
+# The keys each agent still holds, by the log: a load's time plus its lifetime.
+# A key also goes when its agent stops (a session ends, the shared agent
+# restarts), which the log can't see, so a row can outlive its key.
+list_keys() {
+    local now line until agent mins
+    local -A expiry=() keys=()
+    now=$(date +%s)
+    # A load's lifetime is at most SHARED_LIFETIME, so recent lines are enough.
+    while IFS= read -r line; do
+        [[ $line =~ ^([^ ]+)\ loaded\ (auth|sign)\ for\ ([0-9]+)([mh])\ \|\ job=([^ ]+)\ session=([^ ]+) ]] || continue
+        local m=("${BASH_REMATCH[@]}")
+        if [[ ${m[3]}${m[4]} == "$SHARED_LIFETIME" ]]; then agent="shared (jobs)"
+        elif [[ ${m[5]} == none ]]; then agent="session ${m[6]:0:8}"
+        else agent="job ${m[5]}"
+        fi
+        local unit=60; [[ ${m[4]} == h ]] && unit=3600
+        until=$(( $(date -d "${m[1]}" +%s) + m[3] * unit ))
+        expiry["$agent|${m[2]}"]=$until
+    done < <(tail -n 2000 "$LOG" 2>/dev/null || true)
+    # Sorted, so an agent's keys read "auth, sign" every time.
+    local sorted=()
+    (( ${#expiry[@]} )) && mapfile -t sorted < <(printf '%s\n' "${!expiry[@]}" | sort || true)
+    for line in "${sorted[@]}"; do
+        until=${expiry[$line]}
+        (( until > now )) || continue
+        (( until -= until % 60 ))   # to the minute, so keys loaded together share a row
+        keys["${line%|*}|$until"]+="${keys["${line%|*}|$until"]:+, }${line#*|}"
+    done
+    if (( ${#keys[@]} == 0 )); then echo "no keys loaded"; return; fi
+    printf '%-18s %-10s %-6s %s\n' Agent Keys Until Left
+    local rank hhmm
+    for line in "${!keys[@]}"; do
+        agent=${line%|*} until=${line#*|}
+        mins=$(( (until - now) / 60 ))
+        (( mins > 0 )) && mins="${mins}m" || mins="<1m"
+        rank=1; [[ $agent == shared* ]] && rank=0   # shared first, then by expiry
+        hhmm=$(date -d "@$until" +%H:%M)
+        printf '%s %s\t%-18s %-10s %-6s %s\n' "$rank" "$until" "$agent" "${keys[$line]}" "$hhmm" "$mins"
+    done | sort | cut -f2-
+}
+
+# claude_keys --renew: both keys into the jobs' shared agent for a fresh
+# SHARED_LIFETIME, whatever they hold now, so a prompt Graeme takes before
+# stepping away covers the jobs he leaves running.
+renew_shared() {
+    local left
+    shared=1 renew=1
+    export SSH_AUTH_SOCK=$SHARED_AGENT
+    context renew
+    ssh-add -l >/dev/null 2>&1
+    (( $? == 2 )) && die "the jobs' shared agent ($SSH_AUTH_SOCK) isn't answering; is graemlin installed on this machine?"
+    exec 9>"$LOCK" || die "couldn't open $LOCK"
+    budget "$OP_TIMEOUT"
+    flock -w "$left" 9 || die "a job's 1Password prompt is open; answer it, then retry."
+    load auth
+    load sign
+    exec 9>&-
+}
+
 case $me in
     claude_ssh|gh_ssh) run_ssh "$@" ;;
     claude_sign)       run_sign "$@" ;;
-    *)                 die "called as '$me'; expected claude_ssh, claude_sign or gh_ssh" ;;
+    claude_keys)       case ${1-} in
+                           --renew) renew_shared ;;
+                           '')      ;;
+                           *)       die "unknown option '$1'; claude_keys takes only --renew" ;;
+                       esac
+                       list_keys ;;
+    *)                 die "called as '$me'; expected claude_ssh, claude_sign, claude_keys or gh_ssh" ;;
 esac
