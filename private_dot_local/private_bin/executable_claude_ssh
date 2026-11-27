@@ -51,6 +51,7 @@ log() {
     mkdir -p "${LOG%/*}" && printf '%s %s\n' "$ts" "$line" >>"$LOG"
 }
 # die <reason> [help line…]: the reason is logged; every line goes to stderr.
+# A help line for Graeme starts "Graeme:"; any other is for the session.
 die() {
     log "FAIL $1 | $ctx"
     echo "$me: $1" >&2; shift
@@ -99,11 +100,11 @@ onboard() {
         0)   ;;
         124) die_afk "1Password approval timed out (${left}s)" ;;
         *)   die "1Password lookup of '$auth_name' failed (op's reason above)." \
-                 "If the item doesn't exist yet, Graeme sets this host up:" \
-                 "1. 1Password → new SSH Key item '$auth_name', note: $NOTE" \
-                 "2. GitHub → Settings → SSH and GPG keys → New SSH key, type Authentication," \
-                 "   title '$auth_name', paste the item's public key" \
-                 "3. Retry: the next git call finishes onboarding (OP_ACCOUNT must name the item's account)" ;;
+                 "Graeme: if the item doesn't exist yet, set this host up:" \
+                 "Graeme: 1. 1Password → new SSH Key item '$auth_name', note: $NOTE" \
+                 "Graeme: 2. GitHub → Settings → SSH and GPG keys → New SSH key, type Authentication," \
+                 "Graeme:    title '$auth_name', paste the item's public key" \
+                 "Graeme: 3. Retry: the next git call finishes onboarding (OP_ACCOUNT must name the item's account)" ;;
     esac
     ref=$(jq -r '"op://\(.vault.id)/\(.id)"' <<<"$json")
     key=$(jq -r '.fields[] | select(.id == "public_key") | .value' <<<"$json")
@@ -130,14 +131,14 @@ load() {
     [[ -n $shared ]] && life=$SHARED_LIFETIME
     if [[ $1 == auth ]]; then
         pub=$auth_pub
-        replaced="If the item was deleted or replaced, delete $pub: the next call re-onboards."
-        regenerated="If it was regenerated in 1Password: delete $pub (the next call re-onboards), and Graeme replaces the key on GitHub."
+        replaced="Graeme: if the item was deleted or replaced, delete $pub; the next call re-onboards."
+        regenerated="Graeme: if it was regenerated in 1Password, delete $pub (the next call re-onboards) and replace the key on GitHub."
         read_pub "$pub" || onboard
     else
         pub=$sign_pub
-        replaced="If the item was deleted or replaced, Graeme updates its ID in the chezmoi templates, then applies them."
-        regenerated="If it was regenerated in 1Password: Graeme runs 'chezmoi apply' (it rewrites $pub and git's user.signingkey together) and replaces the key on GitHub."
-        read_pub "$pub" || die "$pub is missing or unusable; Graeme runs 'chezmoi apply' to write it."
+        replaced="Graeme: if the item was deleted or replaced, update its ID in the chezmoi templates, then apply them."
+        regenerated="Graeme: if it was regenerated in 1Password, run 'chezmoi apply' (it rewrites $pub and git's user.signingkey together) and replace the key on GitHub."
+        read_pub "$pub" || die "$pub is missing or unusable." "Graeme: run 'chezmoi apply' to write it."
     fi
     [[ -z $renew ]] && is_loaded "$pub" && return
 
@@ -166,7 +167,8 @@ ensure() {
     [[ $1 == sign ]] && pub=$sign_pub other=auth
     ssh-add -l >/dev/null 2>&1
     if (( $? == 2 )); then
-        [[ -n $shared ]] && die "the jobs' shared agent (${SSH_AUTH_SOCK-none}) isn't answering; Graeme restarts it, then retry."
+        [[ -n $shared ]] && die "the jobs' shared agent (${SSH_AUTH_SOCK-none}) isn't answering." \
+            "Graeme: restart it with 'systemctl --user restart graemlin-ssh-agent.socket'."
         die "no agent answering at '${SSH_AUTH_SOCK-}'; a session started by the 'claude' fish wrapper has one."
     fi
     is_loaded "$pub" && return
@@ -220,7 +222,7 @@ run_sign() {
         log "handed to op-ssh-sign, outside $WORK | $ctx"
         exec "$OP_SSH_SIGN" "$@"
     fi
-    read_pub "$sign_pub" || die "$sign_pub is missing or unusable; Graeme runs 'chezmoi apply' to write it."
+    read_pub "$sign_pub" || die "$sign_pub is missing or unusable." "Graeme: run 'chezmoi apply' to write it."
     read -r _ asked _ <"$keyfile"
     if [[ $asked != "$blob" ]]; then
         log "handed to op-ssh-sign, not the work key | $ctx"
