@@ -1,0 +1,4 @@
+{{- if or (eq .chezmoi.hostname "trinity") (eq .chezmoi.hostname "thearchitect") -}}
+{{- $key := onepassword "6w3xanezkfbxs456feuve4i7je" "vmyokdd4hckbpd7lfi64nlawiq" -}}
+{{ template "onepassword_field" (list $key "public key") }} op://{{ $key.vault.id }}/{{ $key.id }}
+{{ end -}}
