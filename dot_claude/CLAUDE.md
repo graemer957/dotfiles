@@ -39,8 +39,14 @@ code across all projects.
   terminal, draws two cells wide, such as ✅ ❌ ⏳ 🛑 🚧 🔒 🟡 🟢 ❗ 📝.
   Symbols that also exist as plain text, such as ⚠ ℹ ⏸ ⚖ 🛡 🗑, draw one
   cell there: the glyph covers the next character, and with U+FE0F after it
-  a table border also lands one cell early. Text drafted for another platform
-  is exempt, even when shown in chat, since it renders there.
+  a table border also lands one cell early. Alacritty also draws an emoji
+  built from several code points (a skin-tone or gender variant, or a joined
+  one such as 👨‍💻) as its separate parts, so pick a single-code-point one,
+  such as 💪 over 💪🏻, also for a name you quote in chat; a tool call sends
+  an existing name exactly as stored. These limits are Alacritty's alone: an
+  app that renders emoji itself (Todoist, Slack, GitHub, my notes app) takes
+  the full form, with my light skin tone on the person and body-part emoji
+  you write there, so a draft shown in chat as 💪 is written as 💪🏻.
 * Be polite, friendly, encouraging and realistic, but also critical when needed
 * Stay grounded rather than cutesy, pally, exaggerated or optimistic — those signals
   make outputs feel performative, and you can't tell when I'm genuinely
