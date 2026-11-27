@@ -187,6 +187,15 @@ bash_case "script fed a here-document"   "python3 $RUN/clean.py <<'EOF'"$'\n'"se
 bash_case "inline code beside a script path" "python3 -c 'import sys' $RUN/clean.py" "$WITHOUT_BCP" "deny"
 bash_case "unreadable python script"     "python3 $RUN/missing.py" "$WITHOUT_BCP" "deny"
 bash_case "script handed a skill, bcp ran" "python3 $RUN/clean.py --replace OLD NEW $SKILL" "$WITH_BCP" "fall-through"
+# A variable the command assigns a literal once reads as its value.
+bash_case "script run via a variable, in a loop" "S=/tmp/claude-1000/s; D=$RUN; python3 \$D/clean.py && for r in \$(python3 \$D/clean.py); do python3 \$D/clean.py \$r > \$S/\$r.sql || echo fail; wc -c \$S/\$r.sql; done" "$WITHOUT_BCP" "fall-through"
+bash_case "edit via a variable"          "D=/home/g/dev/work/.claude/skills/y; sed -i 's/a/b/' \$D/SKILL.md" "$WITHOUT_BCP" "deny"
+bash_case "edit via a braced variable"   "D=/home/g/dev/work/.claude/skills/y; sed -i 's/a/b/' \${D}/SKILL.md" "$WITHOUT_BCP" "deny"
+bash_case "redirect via a variable"      "export T=$SKILL; echo x > \$T" "$WITHOUT_BCP" "deny"
+bash_case "script handed a skill via a variable" "T=$SKILL; python3 $RUN/clean.py \$T" "$WITHOUT_BCP" "deny"
+bash_case "reassigned variable stays unresolved" "D=/tmp; D=/home/g/dev/work/.claude/skills/y; echo x > \$D/SKILL.md" "$WITHOUT_BCP" "deny"
+bash_case "here-document body is not expanded" $'D=/tmp\ncat > $D/x <<\'EOF\'\nT=/home/g/dev/work/.claude/skills/y/SKILL.md\nEOF\nsed -i s/a/b/ $T' "$WITHOUT_BCP" "deny"
+bash_case "keyword before an edit"      "if true; then sed -i 's/a/b/' $SKILL; fi" "$WITHOUT_BCP" "deny"
 # A relative script path resolves against the payload's cwd.
 out=$(jq -n --arg tr "$WITHOUT_BCP" --arg cwd "$TMP_RUN" \
   '{tool_name:"Bash",tool_input:{command:"python3 .claude/skills/x/clean.py"},transcript_path:$tr,cwd:$cwd}' | "$HOOK")

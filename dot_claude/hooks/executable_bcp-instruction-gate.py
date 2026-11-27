@@ -25,7 +25,9 @@ A redirection or `tee` is judged by its target: it counts as a write only when
 the target itself names an instruction path, or is a shell variable the command
 string cannot resolve. `2>&1` and `/dev/null` are how a read command silences
 noise, so counting them as writes would gate reading an instruction file as
-well as editing one.
+well as editing one. A variable the command assigns a literal value exactly
+once reads as that value wherever it is used, so a path held in `$D` is
+judged as the path; a command holding a here-document is read unexpanded.
 
 Running a script kept under a skills or hooks folder is not an edit, whichever
 interpreter or shebang starts it: its text was audited when it was written, so
@@ -108,7 +110,12 @@ INTERPRETERS = frozenset(
 )
 # Interpreter flags that take no value and leave the next word the script.
 PLAIN_FLAGS = frozenset({"-u", "-B", "-E", "-I", "-s", "-x"})
+# Words that open a loop or branch body and leave the next word the command.
+SHELL_KEYWORDS = frozenset(
+    {"do", "then", "else", "elif", "if", "while", "until", "!", "time", "{"}
+)
 ASSIGNMENT = re.compile(r"^\w+=")
+LITERAL_ASSIGNMENT = re.compile(r"^(\w+)=([^$`]*)$")
 GATED_SCRIPT = re.compile(
     r"(?:^|/)(?:\.claude|dot_claude)/(?:skills|hooks)/.+(?<!\.md)$"
 )
@@ -142,9 +149,42 @@ def segments(command):
     return [w for w in out if w]
 
 
+def literal_assignments(words):
+    """{name: value} when the words only assign literal values, else None."""
+    if words and words[0] == "export":
+        words = words[1:]
+    found = [LITERAL_ASSIGNMENT.match(w) for w in words]
+    if not words or not all(found):
+        return None
+    return {m.group(1): m.group(2) for m in found}
+
+
+def expand_assignments(command):
+    """The command with each variable it assigns a literal value once replaced by that value."""
+    # A here-document's body splits into shell words it is not.
+    if "<<" in command:
+        return command
+    try:
+        parts = segments(command)
+    except ValueError:
+        return command
+    values, reassigned = {}, set()
+    for words in parts:
+        for name, value in (literal_assignments(words) or {}).items():
+            if name in values:
+                reassigned.add(name)
+            values[name] = value
+    for name in values.keys() - reassigned:
+        value = values[name]
+        command = re.sub(rf"\$(?:{name}\b|\{{{name}\}})", lambda _, v=value: v, command)
+    return command
+
+
 def script_run(words):
     """(script, arguments) when the words run a script kept under a skills or hooks folder."""
     i = 0
+    while i < len(words) and words[i] in SHELL_KEYWORDS:
+        i += 1
     while i < len(words) and ASSIGNMENT.match(words[i]):
         i += 1
     if i < len(words) and os.path.basename(words[i]) in INTERPRETERS:
@@ -182,6 +222,9 @@ def judge_script_runs(command, cwd):
         return False, command
     kept, dropped = [], False
     for words in parts:
+        if "<<" not in command and literal_assignments(words) is not None:
+            dropped = True
+            continue
         run = script_run(words)
         if not run or any(a.startswith("<<") for a in run[1]):
             kept.append(words)
@@ -351,7 +394,7 @@ def main():
         ):
             return
     elif tool == "Bash":
-        command = tool_input.get("command", "")
+        command = expand_assignments(tool_input.get("command", ""))
         if not any(p.search(command) for p in COMMAND_PATHS):
             return
         gated, command = judge_script_runs(command, payload.get("cwd"))
@@ -380,7 +423,9 @@ def main():
         return
 
     if tool == "Bash":
-        paths = claude_md_writes(tool_input.get("command", ""), payload.get("cwd"))
+        paths = claude_md_writes(
+            expand_assignments(tool_input.get("command", "")), payload.get("cwd")
+        )
     else:
         path = tool_input.get("file_path", "")
         paths = [path] if CLAUDE_MD.search(path) else []
