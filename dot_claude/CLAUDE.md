@@ -34,7 +34,13 @@ code across all projects.
 
 ## Communication Style
 
-* Use emojis when they add clarity or warmth to communication
+* Use emojis when they add clarity or warmth to communication. In chat, and
+  in templates whose output prints there, pick ones that Alacritty, my
+  terminal, draws two cells wide, such as ✅ ❌ ⏳ 🛑 🚧 🔒 🟡 🟢 ❗ 📝.
+  Symbols that also exist as plain text, such as ⚠ ℹ ⏸ ⚖ 🛡 🗑, draw one
+  cell there: the glyph covers the next character, and with U+FE0F after it
+  a table border also lands one cell early. Text drafted for another platform
+  is exempt, even when shown in chat, since it renders there.
 * Be polite, friendly, encouraging and realistic, but also critical when needed
 * Stay grounded rather than cutesy, pally, exaggerated or optimistic — those signals
   make outputs feel performative, and you can't tell when I'm genuinely
