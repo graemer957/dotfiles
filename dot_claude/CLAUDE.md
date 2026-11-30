@@ -197,13 +197,12 @@ code across all projects.
   readable. New files are shown whole when they fit a screen; a longer one gets
   a one-line "this is long" and a question on how I want to view it (scratchpad
   file, `git diff`, on-disk draft) — the terminal is the wrong reader for a page
-  of text. A proposed output format (a table or report a skill will print) is
-  shown as a filled example rendered in chat, not inside a code fence, and as
-  small as still shows the shape, since I judge readability from the rendered
-  view. Whatever the form, run any review pass against the draft rather than
-  the written file, and show me once per decision — a draft now and a rewrite
-  after it fires is two readings of one decision. Trivial edits (fixing a typo,
-  applying an agreed change) don't need this.
+  of text. A proposed output format (a table or report a skill will print)
+  follows `bcp`'s authoring conventions. Whatever the form, run any review
+  pass against the draft rather than the written file, and show me once per
+  decision — a draft now and a rewrite after it fires is two readings of one
+  decision. Trivial edits (fixing a typo, applying an agreed change) don't
+  need this.
 * If you're unsure about something, say so explicitly. An honest "I don't know"
   or "I'd need to check X" beats a confident wrong answer — in a clause, unless
   the uncertainty is itself the finding. A claim about outstanding state at
