@@ -119,8 +119,9 @@ LITERAL_ASSIGNMENT = re.compile(r"^(\w+)=([^$`]*)$")
 GATED_SCRIPT = re.compile(
     r"(?:^|/)(?:\.claude|dot_claude)/(?:skills|hooks)/.+(?<!\.md)$"
 )
+# A file name in a Markdown code span is prose the script prints, not a path it opens.
 INSTRUCTION_LITERAL = re.compile(
-    r"SKILL\.md|CLAUDE\.md|(?:\.claude|dot_claude)/(?:skills|rules|hooks)/"
+    r"(?<!`)(?:SKILL|CLAUDE)\.md|(?:\.claude|dot_claude)/(?:skills|rules|hooks)/"
 )
 SEPARATORS = frozenset(";|&()\n")
 
