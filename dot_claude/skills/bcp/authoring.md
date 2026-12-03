@@ -44,4 +44,4 @@ Conventions for writing or editing a SKILL.md, CLAUDE.md, path-scoped rule, or h
 4. **The host project's comment/documentation conventions**, when the artifact is checked into a repo.
 5. **The ambient BCPs** in the global CLAUDE.md's Best Current Practices, starting with structural fix over doc rule: an instruction edit is itself a doc rule, so name the structural alternative, or why tooling can't enforce the invariant, before sharing the draft.
 
-Reconcile conflicts explicitly — e.g. Don't-X boundaries vs positive framing resolves to: negatives allowed only in Boundaries. Grep the artifact for leftover references to anything the edit changed. Close with the self-check: "did I apply the principles I just checked against?"
+Reconcile conflicts explicitly — e.g. Don't-X boundaries vs positive framing resolves to: negatives allowed only in Boundaries. Grep the artifact for leftover references to anything the edit changed.

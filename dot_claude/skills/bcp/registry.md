@@ -185,7 +185,7 @@ Index of every Best Current Practice. Each entry's `Home` is where its adherence
 
 ### audit-instruction-files
 
-- Statement: run the authoring.md audit checklist on every instruction-file edit, naming which sources ran, then self-check: "did I apply the principles I just checked against?"
+- Statement: run the authoring.md audit checklist on every instruction-file edit, naming which sources ran.
 - Home: authoring.md (final)
 - Trigger: writing or editing a SKILL.md, CLAUDE.md, rule, or hook
 - Detect: the checklist is the detector; backed by three hooks in `~/.claude/hooks/`: `bcp-instruction-gate` (PreToolUse) blocks an instruction-file edit unless this skill loaded or `authoring.md` was read in this turn or the last, `bcp-proposal-gate` (Stop) forces a redo of a fenced draft shown without that, and `bcp-draft-nudge` (UserPromptSubmit) asks for the checklist when a prompt names an instruction file
