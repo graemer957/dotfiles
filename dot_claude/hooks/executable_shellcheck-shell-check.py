@@ -6,12 +6,12 @@ Edit/Write, any such token in a Bash command, bare ones resolved against the
 command's leading `cd <dir> &&` when it has one and the session cwd otherwise —
 and runs `shellcheck` on each one that exists, returning findings as additional
 context so the hand-back carries them. A file inside a team work tree (a git
-repo under TEAM_ROOT) reports only findings the working copy adds over HEAD,
-keyed on rule + line text so shifted line numbers don't read as new;
-pre-existing findings there are the team's, not the session's. Reads and runs
-(cat, bash) of a script also trigger a check; that is one redundant lint,
-cheaper than a missed one. A missing shellcheck binary blocks until it is
-installed.
+repo under TEAM_ROOT other than the work profile's own) reports only findings
+the working copy adds over HEAD, keyed on rule + line text so shifted line
+numbers don't read as new; pre-existing findings there are the team's, not the
+session's. Reads and runs (cat, bash) of a script also trigger a check; that is
+one redundant lint, cheaper than a missed one. A missing shellcheck binary
+blocks until it is installed.
 """
 
 import collections
@@ -31,6 +31,8 @@ FINDING = re.compile(
 
 HOME = os.path.expanduser("~")
 TEAM_ROOT = HOME + "/dev/work/"
+# The work profile's own repository: personal, though it sits under TEAM_ROOT.
+PERSONAL_REPO = ".claude"
 
 
 def run_check(path):
@@ -51,6 +53,11 @@ def run_check(path):
     return out
 
 
+def team_tree(top):
+    """Whether a git toplevel is a team work tree."""
+    return (top + "/").startswith(TEAM_ROOT) and top != TEAM_ROOT + PERSONAL_REPO
+
+
 def head_version(path):
     """Committed text of a team-repo file: None outside a team work tree, "" when untracked."""
     d = os.path.dirname(path)
@@ -60,7 +67,7 @@ def head_version(path):
         text=True,
         check=False,
     )
-    if top.returncode != 0 or not (top.stdout.strip() + "/").startswith(TEAM_ROOT):
+    if top.returncode != 0 or not team_tree(top.stdout.strip()):
         return None
     rel = os.path.relpath(path, top.stdout.strip())
     shown = subprocess.run(

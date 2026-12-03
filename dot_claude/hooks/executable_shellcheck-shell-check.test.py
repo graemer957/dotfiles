@@ -139,5 +139,18 @@ try:
 finally:
     os.unlink(scratch.name)
 
+# The work profile's own repository is personal, though it sits under TEAM_ROOT.
+check("team repo counts", str(hook.team_tree(hook.TEAM_ROOT + "app")), "True")
+check(
+    "work profile repo is personal",
+    str(hook.team_tree(hook.TEAM_ROOT + ".claude")),
+    "False",
+)
+check(
+    "a sibling sharing its prefix is a team repo",
+    str(hook.team_tree(hook.TEAM_ROOT + ".claude-tools")),
+    "True",
+)
+
 print(f"passed={PASS} failed={FAIL}")
 sys.exit(FAIL != 0)

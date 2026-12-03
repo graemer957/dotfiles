@@ -7,11 +7,12 @@ leading `cd <dir> &&` when it has one and the session cwd otherwise — and runs
 `rumdl check` on each one that exists outside SKIP, with the disable list
 DISABLES maps its path to, returning findings as additional context so the
 hand-back carries them. A file inside a team work tree (a git repo under
-TEAM_ROOT) reports only findings the working copy adds over HEAD, keyed on rule
-+ line text so shifted line numbers don't read as new; pre-existing findings
-there are the team's, not the session's. Reads (cat, rg) of a Markdown file
-also trigger a check; that is one redundant lint, cheaper than a missed one. A
-missing rumdl binary blocks until it is installed.
+TEAM_ROOT other than the work profile's own) reports only findings the working
+copy adds over HEAD, keyed on rule + line text so shifted line numbers don't
+read as new; pre-existing findings there are the team's, not the session's.
+Reads (cat, rg) of a Markdown file also trigger a check; that is one redundant
+lint, cheaper than a missed one. A missing rumdl binary blocks until it is
+installed.
 """
 
 import collections
@@ -32,21 +33,26 @@ FINDING = re.compile(
 
 HOME = os.path.expanduser("~")
 TEAM_ROOT = HOME + "/dev/work/"
+# The work profile's own repository: personal, though it sits under TEAM_ROOT.
+PERSONAL_REPO = ".claude"
 
 # Per-path disable lists — first match wins; ~/.claude/rules/markdown.md defers
 # here. MD013 is off everywhere: soft wrapping is the convention, viewers
-# handle line length. fnmatch's * crosses /, so patterns match at any depth.
+# handle line length. So is MD076: a tight list with one item holding its own
+# paragraph or code block is house style, and the rule would loosen the whole
+# list. fnmatch's * crosses /, so patterns match at any depth.
 DISABLES = [
     # Obsidian vault notes: H1 section headings; lists flush under headings;
     # Obsidian shows the filename as the title, so a note need not open with one
-    (HOME + "/Documents/Obsidian/*.md", "MD013,MD025,MD032,MD041"),
+    (HOME + "/Documents/Obsidian/*.md", "MD013,MD025,MD032,MD041,MD076"),
 ]
-DEFAULT_DISABLE = "MD013"
+DEFAULT_DISABLE = "MD013,MD076"
 # Paths never linted.
 SKIP = [
     "/tmp/*",  # scratch drafts (PR bodies, notes) are not deliverables
     "/var/tmp/*",
     "*/.claude/projects/*/memory/*.md",  # Claude's memory: read raw, never rendered
+    "*/.claude/skills/synced/*",  # claude.ai sync owns these; a hand fix would not survive it
 ]
 
 
@@ -75,6 +81,11 @@ def run_check(path, disables):
     return out
 
 
+def team_tree(top):
+    """Whether a git toplevel is a team work tree."""
+    return (top + "/").startswith(TEAM_ROOT) and top != TEAM_ROOT + PERSONAL_REPO
+
+
 def head_version(path):
     """Committed text of a team-repo file: None outside a team work tree, "" when untracked."""
     d = os.path.dirname(path)
@@ -84,7 +95,7 @@ def head_version(path):
         text=True,
         check=False,
     )
-    if top.returncode != 0 or not (top.stdout.strip() + "/").startswith(TEAM_ROOT):
+    if top.returncode != 0 or not team_tree(top.stdout.strip()):
         return None
     rel = os.path.relpath(path, top.stdout.strip())
     shown = subprocess.run(

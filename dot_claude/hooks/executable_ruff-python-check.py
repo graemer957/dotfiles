@@ -9,9 +9,9 @@ findings as additional context so the hand-back carries them. ruff's defaults
 apply (no config file) and --no-cache keeps .ruff_cache directories out of the
 trees it runs in. Reads and runs (cat, python3) of a Python file also trigger a
 check; that is one redundant lint, cheaper than a missed one. Files inside a
-team work tree (a git repo under TEAM_ROOT) are skipped until TEAM_SKIP_UNTIL,
-then nudge a decision on linting team Python. A missing ruff binary blocks
-until it is installed.
+team work tree (a git repo under TEAM_ROOT other than the work profile's own)
+are skipped until TEAM_SKIP_UNTIL, then nudge a decision on linting team
+Python. A missing ruff binary blocks until it is installed.
 
 Every file linted is therefore personal, so the message asks for every finding
 to be fixed, pre-existing included. EXE001 is ignored under CHEZMOI_SOURCE,
@@ -31,8 +31,15 @@ CD_PREFIX = re.compile(r"^\s*cd\s+(?P<dir>[^\s;&|]+)\s*(?:&&|;)")
 
 HOME = os.path.expanduser("~")
 TEAM_ROOT = HOME + "/dev/work/"
+# The work profile's own repository: personal, though it sits under TEAM_ROOT.
+PERSONAL_REPO = ".claude"
 CHEZMOI_SOURCE = HOME + "/.local/share/chezmoi/"
 TEAM_SKIP_UNTIL = datetime.date(2026, 12, 16)
+
+
+def team_tree(top):
+    """Whether a git toplevel is a team work tree."""
+    return (top + "/").startswith(TEAM_ROOT) and top != TEAM_ROOT + PERSONAL_REPO
 
 
 def in_team_repo(path):
@@ -42,7 +49,7 @@ def in_team_repo(path):
         text=True,
         check=False,
     )
-    return top.returncode == 0 and (top.stdout.strip() + "/").startswith(TEAM_ROOT)
+    return top.returncode == 0 and team_tree(top.stdout.strip())
 
 
 def today():

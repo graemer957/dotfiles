@@ -18,9 +18,11 @@ paths:
 - In a personal file, fix the findings your edit introduced or touched and
   raise pre-existing ones in session rather than fixing them, since that
   widens the diff beyond the change under review. In a team repo (a git work
-  tree under the hook's `TEAM_ROOT`) the hook lists only findings the working
-  copy adds over `HEAD`: fix those before hand-back and leave pre-existing
-  ones unmentioned — the linter isn't team-adopted, so they are neither yours
-  to fix nor worth the user's attention. A new file passes clean.
-- A repo shipping its own `rumdl` config governs from there — its lint choices
-  are the team's, and a personal disable list would report rules they keep.
+  tree under the hook's `TEAM_ROOT`, the work profile's own repository
+  excepted) the hook lists only findings the working copy adds over `HEAD`:
+  fix those before hand-back and leave pre-existing ones unmentioned — the
+  linter isn't team-adopted, so they are neither yours to fix nor worth the
+  user's attention. A new file passes clean.
+- A repo's own `rumdl` config also applies, since `rumdl` finds it from the
+  file's path; the hook's `-d` list sits on top of it, so a rule the mapping
+  disables stays off even where the repo enables it.

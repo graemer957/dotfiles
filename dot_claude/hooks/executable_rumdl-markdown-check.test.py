@@ -75,6 +75,15 @@ with tempfile.TemporaryDirectory(
     with open(memory, "w") as f:
         f.write("text\n- a\n")  # would be MD032
     check("memory file skipped", run_hook(edit(memory)), "")
+    synced = os.path.join(root, ".claude/skills/synced/bucket/docx/SKILL.md")
+    os.makedirs(os.path.dirname(synced))
+    with open(synced, "w") as f:
+        f.write("text\n- a\n")  # would be MD032
+    check("synced skill skipped", run_hook(edit(synced)), "")
+    tight = os.path.join(root, "tight.md")
+    with open(tight, "w") as f:
+        f.write("# T\n\n- a\n- b\n\n  more on b\n- c\n")  # MD076 under rumdl 0.3.6
+    check("tight list with a paragraph item is clean", run_hook(edit(tight)), "")
 
     check(
         "personal file: every finding", run_hook(edit(personal)), "bad.md:2:1: [MD032]"
@@ -123,6 +132,19 @@ try:
     check("scratch path skipped", run_hook(edit(scratch.name)), "")
 finally:
     os.unlink(scratch.name)
+
+# The work profile's own repository is personal, though it sits under TEAM_ROOT.
+check("team repo counts", str(hook.team_tree(hook.TEAM_ROOT + "app")), "True")
+check(
+    "work profile repo is personal",
+    str(hook.team_tree(hook.TEAM_ROOT + ".claude")),
+    "False",
+)
+check(
+    "a sibling sharing its prefix is a team repo",
+    str(hook.team_tree(hook.TEAM_ROOT + ".claude-tools")),
+    "True",
+)
 
 print(f"passed={PASS} failed={FAIL}")
 sys.exit(FAIL != 0)
