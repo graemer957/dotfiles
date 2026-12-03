@@ -39,8 +39,25 @@ function topg --description 'Run topgrade, logging the session to ~/Documents/sy
 
     # damp: print each command before running it, so the log records what was
     # invoked, not just what it printed. Extra args pass through (e.g. --only).
-    topgrade -r damp $argv &| tee $log
-    set -l rc $pipestatus[1]
+    #
+    # The system update runs alone first, and a failure stops the run: the
+    # other steps assume it succeeded. topgrade has no stop-on-failure
+    # setting, but exits non-zero when any step failed. A run already
+    # narrowed with --only stays a single pass.
+    set -l rc
+    if string match -q -- '--only*' $argv
+        topgrade -r damp $argv &| tee $log
+        set rc $pipestatus[1]
+    else
+        topgrade -r damp --only system $argv &| tee $log
+        set rc $pipestatus[1]
+        if test $rc -eq 0
+            topgrade -r damp --disable system $argv &| tee -a $log
+            set rc $pipestatus[1]
+        else
+            echo 'topg: system update failed; other steps not run' | tee -a $log >&2
+        end
+    end
     rm -r $shim
 
     set -l focus "kernel and Firefox upgrades and Rust toolchain bumps \
