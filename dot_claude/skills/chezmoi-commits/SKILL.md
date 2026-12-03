@@ -122,7 +122,8 @@ A file split across rows carries `(part)` after its name in each.
 - Don't commit before the go-ahead on the table.
 - Don't add a body or a trailer.
 - Don't `chezmoi apply` or `chezmoi add`: syncing source and live files is
-  the user's step, before or after the commits.
+  the user's step, before or after the commits, and no hook blocks either,
+  since a session outside this skill runs `chezmoi add` on a file it creates.
 - Don't push; the remote moves on an explicit ask.
 - Don't amend or rebase to fix a grouping after the fact: a wrong commit is
   followed by a correcting one, or reverted by the user. When the user asks

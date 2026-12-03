@@ -17,7 +17,7 @@ paths:
 - Optimise for **maintainability** — simple, readable solutions; choose imperative vs functional on clarity; avoid over-engineering.
 - Point out allocations that could be avoided (a clone where a borrow works, a `String` where a `&str` works), naming the alternative.
   - Prefer references over clones; an owned copy needs a reason (an escaping value, or a borrow the checker refuses)
-- Check the project is using the 2024 edition, has a sensible MSRV and configured `rustfmt` correctly for same edition.
+- When first working in a crate or reviewing its manifest, check it uses the 2024 edition, declares an MSRV (`rust-version`) and configures `rustfmt` for that edition.
 - Make a point of calling out code that panics.
 - When reviewing be comprehensive and allow me time to fix the points you raise iteratively or ask more questions.
 

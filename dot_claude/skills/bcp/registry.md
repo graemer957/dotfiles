@@ -200,6 +200,6 @@ Index of every Best Current Practice. Each entry's `Home` is where its adherence
 ### periodic-currency-audit
 
 - Statement: a push-based update stream measures activity, not currency — quiet weeks are silence, not health (majors held back, git-source and transitive-only dependencies invisible). Bound drift with a periodic pull-based staleness audit.
-- Home: registry only; execution deliberately dropped for Rust (2026-07: the audit-tool candidate proved broken for the workspace, so the push stream is the accepted coverage — revisit only if a blind spot bites)
+- Home: registry only; execution deliberately dropped for Rust (the push stream is the accepted coverage; revisit only if a blind spot bites)
 - Trigger: dependency-maintenance planning
 - Detect: date of the last staleness audit against the intended cadence
