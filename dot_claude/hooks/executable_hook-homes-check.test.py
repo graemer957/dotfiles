@@ -126,6 +126,21 @@ with tempfile.TemporaryDirectory(prefix="hook-homes-test.") as root:
         "belong in the shared fragment",
     )
     check("Bash without a settings path is silent", run_hook(bash("ls")), "")
+    check(
+        "Bash cd-ing into a profile to name a bare settings file reports",
+        run_hook(bash("cd ~/.claude && jq . settings-shared-hooks.json")),
+        "belong in the shared fragment",
+    )
+    check(
+        "Bash run in a profile naming a bare settings file reports",
+        run_hook(dict(bash("sed -i s/a/b/ settings.json"), cwd="/h/dev/work/.claude")),
+        "belong in the shared fragment",
+    )
+    check(
+        "bare settings file outside a profile is silent",
+        run_hook(dict(bash("jq . settings.json"), cwd="/h/app")),
+        "",
+    )
 
     hook.FILES = {"personal": [personal], "work": [missing, work], "shared": [shared]}
     check(

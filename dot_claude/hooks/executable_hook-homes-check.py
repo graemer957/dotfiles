@@ -2,10 +2,11 @@
 """Check hook registrations across the profile settings files after a call names one.
 
 PostToolUse: when an Edit/Write/Bash call names a Claude settings file (a
-settings*.json under a .claude or dot_claude directory), parses the personal,
-work and shared-fragment settings — the chezmoi source where one exists, so a
-staged edit is checked before apply, else the live file — and reports as
-additional context: a command under SHARED_HOOKS registered in a profile file,
+settings*.json under a .claude or dot_claude directory, or named bare by a Bash
+command run in or `cd`-ing into one), parses the personal, work and
+shared-fragment settings — the chezmoi source where one exists, so a staged
+edit is checked before apply, else the live file — and reports as additional
+context: a command under SHARED_HOOKS registered in a profile file,
 which belongs in the shared fragment; a command registered in more than one
 file, which one fragment registration would cover; a top-level key in the
 fragment outside FRAGMENT_KEYS, which --settings pins across every profile.
@@ -31,6 +32,8 @@ FILES = {
 }
 FRAGMENT_KEYS = {"hooks", "//", "$schema"}
 SETTINGS_TOKEN = re.compile(r"(?:\.claude|dot_claude)/settings[\w.-]*\.json\b")
+BARE_SETTINGS = re.compile(r"(?:^|[\s'\"=])settings[\w.-]*\.json\b")
+PROFILE_DIR = re.compile(r"(?:\.claude|dot_claude)/?(?:$|[\s'\";&|)])")
 
 
 def names_settings_file(payload):
@@ -40,6 +43,10 @@ def names_settings_file(payload):
         text = tool_input.get("file_path", "")
     elif tool == "Bash":
         text = tool_input.get("command", "")
+        if BARE_SETTINGS.search(text) and (
+            PROFILE_DIR.search(text) or PROFILE_DIR.search(payload.get("cwd") or "")
+        ):
+            return True
     else:
         return False
     return bool(SETTINGS_TOKEN.search(text))
