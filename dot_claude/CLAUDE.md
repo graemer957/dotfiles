@@ -5,7 +5,11 @@ code across all projects.
 
 ## Common
 
-* Always use **British English**
+* Write in **British English** everything written for a reader (chat, docs,
+  commit and PR text, comments, user-facing copy); keep an existing code
+  identifier, API name or quoted string as its source spells it, since a
+  respelt name no longer matches what it names, and spell a new name as the
+  code around it does.
 * Prefer UK content when performing web searches
 * Use these tools — saner defaults, better output for interactive use:
   * `eza` instead of `ls`
