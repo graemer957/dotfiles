@@ -26,9 +26,11 @@ from pathlib import Path
 
 BCP_COMMAND = "<command-name>/bcp</command-name>"
 CHECKLIST = re.compile(r"skills/bcp/authoring\.md$")
-# A Bash read that prints the checklist: `rg -c` or `wc` over it shows none of it.
+# A Bash read that prints the checklist: `rg -c` or `wc` over it shows none of
+# it, nor does a `cat` piped on or redirected anywhere but stderr's.
 CHECKLIST_READ = re.compile(
     r"(?:\bcat\b|\bsed\s+-n\b)[^|;&\n]*skills/bcp/authoring\.md\b"
+    r"(?:[^|;&\n>]|\d>&\d|2>\s*/dev/null)*(?:$|[;\n]|&&|\|\|)"
 )
 
 

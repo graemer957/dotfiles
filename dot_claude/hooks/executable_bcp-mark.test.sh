@@ -51,6 +51,12 @@ mark_case "another file read"            \
   "{\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"/home/g/.claude/skills/bcp/registry.md\"},\"transcript_path\":\"$T\"}" bcp-ran absent
 mark_case "checklist counted, not shown" \
   "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"rg -c Audit /home/g/.claude/skills/bcp/authoring.md\"},\"transcript_path\":\"$T\"}" bcp-ran absent
+mark_case "checklist cat piped to wc"    \
+  "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat /home/g/.claude/skills/bcp/authoring.md | wc -l\"},\"transcript_path\":\"$T\"}" bcp-ran absent
+mark_case "checklist cat discarded"      \
+  "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat /home/g/.claude/skills/bcp/authoring.md > /dev/null\"},\"transcript_path\":\"$T\"}" bcp-ran absent
+mark_case "checklist cat, stderr merged" \
+  "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat /home/g/.claude/skills/bcp/authoring.md 2>&1; echo done\"},\"transcript_path\":\"$T\"}" bcp-ran present
 mark_case "another tool"                 \
   "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"/home/g/.claude/skills/bcp/authoring.md\"},\"transcript_path\":\"$T\"}" bcp-ran absent
 mark_case "no transcript path"           \
