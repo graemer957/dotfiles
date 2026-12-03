@@ -54,7 +54,10 @@
       "Bash(gh search:*)",
       "Bash(gh auth status:*)"
     ],
-    "defaultMode": "auto"
+    "defaultMode": "auto",
+    "deny": [
+      "AskUserQuestion"
+    ]
   },
   "model": "opus",
   "enabledPlugins": {
