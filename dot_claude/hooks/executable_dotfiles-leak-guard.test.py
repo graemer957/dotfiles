@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import tempfile
+import types
 from contextlib import redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,6 +63,7 @@ hook.SOURCE = SOURCE
 hook.CLAUDE_HOME = CLAUDE
 hook.UNMANAGED_ROOTS = (HOME + "/dev/", HOME + "/Documents/", CLAUDE + "/projects/")
 hook.source_path = LIVE_TO_SOURCE.get
+REAL_MANAGED_PAIRS = hook.managed_pairs
 os.environ["DOTFILES_LEAK_TERMS"] = TERMS
 os.environ["HOME"] = HOME
 
@@ -260,6 +262,93 @@ check(
     "chezmoi add of a directory",
     run_hook(bash(f"chezmoi add {CLAUDE}/skills/pub")),
     "`Zanzibar`",
+)
+
+check(
+    "chezmoi add of a bare name in the cwd",
+    run_hook(bash("chezmoi add SKILL.md", cwd=CLAUDE + "/skills/pub")),
+    "`Zanzibar`",
+)
+check(
+    "chezmoi add behind a global flag",
+    run_hook(bash(f"chezmoi -v add {CLAUDE}/skills/pub/SKILL.md")),
+    "`Zanzibar`",
+)
+check(
+    "chezmoi add behind a flag taking a value",
+    run_hook(bash(f"chezmoi -c {TMP}/c.toml add {CLAUDE}/skills/pub/SKILL.md")),
+    "`Zanzibar`",
+)
+check(
+    "chezmoi re-add of a named live file",
+    run_hook(bash(f"chezmoi re-add {CLAUDE}/skills/pub/SKILL.md")),
+    "`Zanzibar`",
+)
+hook.managed_pairs = lambda: list(LIVE_TO_SOURCE.items())
+check(
+    "chezmoi re-add of every managed file",
+    run_hook(bash("chezmoi re-add")),
+    "`Zanzibar`",
+)
+hook.managed_pairs = lambda: [
+    (CLAUDE + "/CLAUDE.md", LIVE_TO_SOURCE[CLAUDE + "/CLAUDE.md"])
+]
+check(
+    "chezmoi re-add whose sources already hold every term",
+    run_hook(bash("chezmoi re-add")),
+    "",
+)
+hook.managed_pairs = REAL_MANAGED_PAIRS
+real_run = hook.subprocess.run
+hook.subprocess.run = lambda *a, **k: types.SimpleNamespace(
+    returncode=0,
+    stdout=json.dumps(
+        {
+            ".x": {"absolute": "/h/.x", "sourceAbsolute": "/s/dot_x"},
+            ".y": {"absolute": "/h/.y", "sourceAbsolute": "/s/dot_y.tmpl"},
+        }
+    ),
+)
+check(
+    "chezmoi re-add passes over templates",
+    str(hook.managed_pairs()),
+    str([("/h/.x", "/s/dot_x")]),
+)
+hook.subprocess.run = real_run
+check(
+    "sponge writing a term into the source",
+    run_hook(bash(f"echo Zanzibar | sponge {SOURCE}/dot_x")),
+    "`Zanzibar`",
+)
+check(
+    "sed -i after another option",
+    run_hook(bash(f"sed -E -i 's/once/Zanzibar/' {SOURCE}/dot_claude/CLAUDE.md")),
+    "`Zanzibar`",
+)
+check(
+    "patch applying a diff file that carries a term",
+    run_hook(bash(f"patch {SOURCE}/dot_claude/CLAUDE.md < {TMP}/msg.txt")),
+    "`ZED-12`",
+)
+check(
+    "dd writing a term into the source",
+    run_hook(bash(f"echo Zanzibar | dd of={SOURCE}/dot_x")),
+    "`Zanzibar`",
+)
+check(
+    "copy source named by a bare word",
+    run_hook(bash(f"cp msg.txt {SOURCE}/dot_x")),
+    "`ZED-12`",
+)
+check(
+    "commit message file named by a bare word",
+    run_hook(bash(f"git -C {SOURCE} commit -F msg.txt")),
+    "`ZED-12`",
+)
+check(
+    "read of a bare name inside the source",
+    run_hook(bash("rg Zanzibar CLAUDE.md", cwd=SOURCE + "/dot_claude")),
+    "",
 )
 
 # Terms list

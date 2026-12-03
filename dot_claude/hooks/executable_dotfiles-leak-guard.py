@@ -22,8 +22,10 @@ mention goes through.
   text it replaces.
 - Bash naming a guarded path (or run from inside the source) with a write
   token: a term in the command text, or in any non-guarded file it names
-  (a commit message file, a copy source). `chezmoi add`: a term counted more
-  often in each named live file than in its source copy.
+  (a commit message file, a copy source). A bare word names a file when one
+  of that name exists in the cwd. `chezmoi add` and `chezmoi re-add`: a term
+  counted more often in each named live file than in its source copy, every
+  managed file for a `re-add` that names none.
 
 The hook's own files are exempt, since they must name the built-in pattern.
 So is the script a command runs when it is in PROFILE_WRITERS: it writes only
@@ -51,13 +53,16 @@ MAX_READ = 1 << 20
 PROFILE_WRITERS = ("skills/refute/refute_log.py",)
 INTERPRETERS = ("python", "python3", "bash", "sh")
 
+# chezmoi's global flags may stand before the subcommand, a value after some.
+CHEZMOI = r"\bchezmoi\b(?:\s+-\S+(?:\s+[^-\s;&|]\S*)??)*\s+"
 WRITE_TOKEN = re.compile(
-    r"sed\s+(?:-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i|\btee\b"
+    r"\bsed\b[^|;&\n]*\s(?:-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i|\btee\b"
     r"|(?<![0-9&])>>?(?!\s*(?:&|/dev/null))|<<"
-    r"|\b(?:cp|mv|rsync|install|ln|python3?|perl|ruby|node|commit)\b"
-    r"|commit\.sh|\bchezmoi\s+(?:re-)?add\b"
+    r"|\b(?:cp|mv|rsync|install|ln|dd|sponge|patch|python3?|perl|ruby|node|commit)\b"
+    r"|\bcurl\b.*\s(?:-[a-zA-Z]*o|--output)\b|\bwget\b.*\s(?:-[a-zA-Z]*O|--output-document)\b"
+    rf"|commit\.sh|{CHEZMOI}(?:re-)?add\b"
 )
-CHEZMOI_ADD = re.compile(r"\bchezmoi\s+add\b(.*?)(?:$|[;&|\n])")
+CHEZMOI_ADD = re.compile(rf"{CHEZMOI}(re-)?add\b(.*?)(?:$|[;&|\n])")
 
 
 def load_patterns():
@@ -130,11 +135,38 @@ def path_tokens(command, cwd):
     paths = []
     for word in words(command):
         word = word.lstrip("<>").split("=")[-1]
-        if "/" not in word and word not in (".", ".."):
+        if (
+            "/" not in word
+            and word not in (".", "..")
+            and not (word and os.path.exists(os.path.join(cwd, word)))
+        ):
             continue
         word = os.path.expandvars(os.path.expanduser(word))
         paths.append(word if os.path.isabs(word) else os.path.join(cwd, word))
     return paths
+
+
+def managed_pairs():
+    """(live, source) for every file `re-add` can write; empty when chezmoi cannot say."""
+    try:
+        out = subprocess.run(
+            ["chezmoi", "managed", "-i", "files", "-p", "all", "-f", "json"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        entries = json.loads(out.stdout) if out.returncode == 0 else {}
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return []
+    return [
+        (e["absolute"], e["sourceAbsolute"])
+        for e in entries.values()
+        if isinstance(e, dict)
+        and "absolute" in e
+        # re-add leaves a template alone, whose live text renders private data.
+        and not e.get("sourceAbsolute", ".tmpl").endswith(".tmpl")
+    ]
 
 
 def files_under(path):
@@ -161,14 +193,18 @@ def profile_writer(command, cwd):
 def check_bash(patterns, command, cwd):
     hits = []
     for match in CHEZMOI_ADD.finditer(command):
-        for target in path_tokens(match.group(1), cwd):
-            for path in files_under(target):
-                if not SELF.search(path):
-                    hits += added(
-                        patterns,
-                        read(path),
-                        read(source_path(os.path.realpath(path)) or ""),
-                    )
+        targets = path_tokens(match.group(2), cwd)
+        if match.group(1) and not targets:
+            pairs = managed_pairs()
+        else:
+            pairs = [
+                (path, source_path(os.path.realpath(path)) or "")
+                for target in targets
+                for path in files_under(target)
+            ]
+        for path, source in pairs:
+            if not SELF.search(path):
+                hits += added(patterns, read(path), read(source))
     runs = profile_writer(command, cwd)
     paths = [p for p in path_tokens(command, cwd) if os.path.realpath(p) != runs]
     touches = guarded(cwd) or any(guarded(p) for p in paths)
