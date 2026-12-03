@@ -13,7 +13,6 @@ A run on one drafted change, a new bullet for a quiz skill, with its real values
 |---|---|
 | 🧪 Refuted | 1 change, 1 with an objection that held |
 | 🤔 For you | 1 decision: I'd drop the bullet |
-| 🪙 Tokens | 358.8k |
 | 👉 Next | Keep or drop the bullet; then I apply it |
 
 | # | Change | Strongest objection | Fix |
