@@ -36,6 +36,16 @@ Conventions for writing or editing a SKILL.md, CLAUDE.md, path-scoped rule, or h
 - Every co-authored skill ends with the "Improving this skill" loop: copy the numbered steps and the mechanical-sequence paragraph verbatim from a sibling; adapt only the trigger list to the skill's own failure modes.
 - A qualifying mechanical sequence becomes a script matched to the skill's audience, so it runs wherever the skill does: a team-repo skill gets a `just` recipe, the team's standard entry point; a personal skill gets a bash script beside its SKILL.md for glue, and Rust or Python, weighed per case, once the sequence holds logic.
 
+## Rebuilding a CLAUDE.md
+
+A first-principles pass over an always-loaded CLAUDE.md, run when the size hook calls for one or a review shows corrections rising, since rules accrete one reasonable edit at a time until the whole stops being read.
+
+1. Inventory one line per rule, naming the behaviour it drives, and keep a decision log in the scratchpad so a compaction loses nothing.
+2. Test each rule: cut one that corrects the model only where Anthropic's guidance for the current model says it now does this by default; move one needed only on a trigger (a file type, a task) to a rule or skill, keeping a one-line core where the behaviour must hold outside that trigger; propose cutting one that serves no goal and prevents no recurring mistake. Before renaming or dropping a section, `rg` for its heading across both profiles' skills and hooks, since scripts parse some by name.
+3. Draft the whole change, refute it, then walk Graeme through the behaviour changes alone, each in plain words as now, after, why and a question; reworded rules come as one list for a single OK, so he judges each change once.
+4. Restore every clause a refuter shows the rewording lost: no size target outranks a rule.
+5. Record the revert point (the chezmoi commit before the edit) in the rebuild's memory note.
+
 ## Audit checklist — run before hand-off, naming which sources ran
 
 1. **These conventions** (the sections above).

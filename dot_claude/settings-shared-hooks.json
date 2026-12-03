@@ -88,6 +88,10 @@
           {
             "type": "command",
             "command": "/home/graemer/.claude/hooks/shellcheck-shell-check.py"
+          },
+          {
+            "type": "command",
+            "command": "/home/graemer/.claude/hooks/claude-md-size-check.py"
           }
         ]
       }
