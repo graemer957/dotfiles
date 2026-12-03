@@ -56,12 +56,24 @@ INTERPRETERS = ("python", "python3", "bash", "sh")
 # chezmoi's global flags may stand before the subcommand, a value after some.
 CHEZMOI = r"\bchezmoi\b(?:\s+-\S+(?:\s+[^-\s;&|]\S*)??)*\s+"
 WRITE_TOKEN = re.compile(
-    r"\bsed\b[^|;&\n]*\s(?:-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i|\btee\b"
-    r"|(?<![0-9&])>>?(?!\s*(?:&|/dev/null))|<<"
-    r"|\b(?:cp|mv|rsync|install|ln|dd|sponge|patch|python3?|perl|ruby|node|commit)\b"
+    r"\bsed\b[^|;&\n]*\s(?:-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i|<<"
+    r"|\b(?:cp|mv|rsync|dd|sponge|python3?|perl|ruby|node|commit)\b"
     r"|\bcurl\b.*\s(?:-[a-zA-Z]*o|--output)\b|\bwget\b.*\s(?:-[a-zA-Z]*O|--output-document)\b"
     rf"|commit\.sh|{CHEZMOI}(?:re-)?add\b"
 )
+# A redirect or `tee` is judged by its target, as in bcp-instruction-gate: it
+# writes only when the target is guarded or a variable the command string cannot
+# resolve, so `2>&1`, `/dev/null` and a `>` inside a quoted filter write nothing.
+TARGETED_WRITE = re.compile(
+    r"(?:>>?(?!>)|\btee\b(?:\s+-\S+)*)\s*(?!&\d|/dev/null\b)(\S+)"
+)
+# Writers spotted only at a segment's command word, since their names are
+# common prose (an `echo "== install"` label).
+WRITE_COMMANDS = frozenset({"install", "ln", "patch"})
+# Words that run the next word as the command.
+WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nice", "xargs"})
+ASSIGNMENT = re.compile(r"^\w+=")
+SEPARATORS = frozenset(";|&()\n")
 CHEZMOI_ADD = re.compile(rf"{CHEZMOI}(re-)?add\b(.*?)(?:$|[;&|\n])")
 
 
@@ -190,6 +202,59 @@ def profile_writer(command, cwd):
     return script if script in writers else None
 
 
+def segments(command):
+    """The command's shell words, split at `;`, `&&`, `||`, `|`, newlines and parentheses."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=";|&()<>\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    out, current = [], []
+    for token in lexer:
+        if set(token) <= SEPARATORS:
+            out.append(current)
+            current = []
+        else:
+            current.append(token)
+    out.append(current)
+    return [w for w in out if w]
+
+
+def command_writes(command):
+    """Whether a segment's command word is a writer named in WRITE_COMMANDS."""
+    try:
+        parts = segments(command)
+    except ValueError:
+        return bool(re.search(r"(?:^|[\s;&|(])(?:install|ln|patch)\s", command))
+    for current in parts:
+        i = 0
+        while i < len(current) and (
+            current[i] in WRAPPERS or ASSIGNMENT.match(current[i])
+        ):
+            i += 1
+        if i < len(current) and os.path.basename(current[i]) in WRITE_COMMANDS:
+            return True
+    return False
+
+
+def redirects_to_guarded(command, cwd):
+    """Whether a redirect or `tee` targets a guarded path, or a variable."""
+    for target in TARGETED_WRITE.findall(command):
+        target = target.strip("'\"")
+        if "$" in target:
+            return True
+        path = os.path.expanduser(target)
+        if guarded(path if os.path.isabs(path) else os.path.join(cwd, path)):
+            return True
+    return False
+
+
+def writes(command, cwd):
+    return bool(
+        WRITE_TOKEN.search(command)
+        or command_writes(command)
+        or redirects_to_guarded(command, cwd)
+    )
+
+
 def check_bash(patterns, command, cwd):
     hits = []
     for match in CHEZMOI_ADD.finditer(command):
@@ -208,7 +273,7 @@ def check_bash(patterns, command, cwd):
     runs = profile_writer(command, cwd)
     paths = [p for p in path_tokens(command, cwd) if os.path.realpath(p) != runs]
     touches = guarded(cwd) or any(guarded(p) for p in paths)
-    if touches and WRITE_TOKEN.search(command):
+    if touches and writes(command, cwd):
         hits += added(patterns, command)
         for path in paths:
             if not guarded(path):

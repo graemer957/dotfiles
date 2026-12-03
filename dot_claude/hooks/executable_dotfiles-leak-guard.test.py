@@ -216,6 +216,32 @@ check(
     run_hook(bash(f"echo Zanzibar > {PRIVATE}/notes.md")),
     "",
 )
+MANAGED = HOME + "/.config/app/managed.conf"
+check(
+    "a read naming a managed file, with 'install' only in an echo label",
+    run_hook(bash(f'echo "== install"; wc -c {MANAGED} {TMP}/msg.txt')),
+    "",
+)
+check(
+    "a read naming a managed file, with '>' only inside a quoted jq filter",
+    run_hook(bash(f"jq 'length > 0' {MANAGED} {TMP}/msg.txt")),
+    "",
+)
+check(
+    "install run as the command, copying a term into a managed file",
+    run_hook(bash(f"install -m644 {TMP}/msg.txt {MANAGED}")),
+    "`ZED-12`",
+)
+check(
+    "a redirect appending a term to a managed file",
+    run_hook(bash(f"echo Zanzibar >> {MANAGED}")),
+    "`Zanzibar`",
+)
+check(
+    "a redirect into a variable holding a managed path",
+    run_hook(bash(f'f={MANAGED} && echo Zanzibar > "$f"')),
+    "`Zanzibar`",
+)
 REFUTE_LOG = CLAUDE + "/skills/refute/refute_log.py"
 write(REFUTE_LOG, "# writes under $CLAUDE_CONFIG_DIR\n")
 write(CLAUDE + "/skills/pub/tally.py", "# writes beside itself\n")
