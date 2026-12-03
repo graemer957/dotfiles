@@ -11,22 +11,19 @@ disable = ["node", "pnpm", "yarn", "cargo", "gcloud", "chezmoi", "vim"]
 # review, not the prompt. On Arch this also skips paru's PKGBUILD review.
 assume_yes = true
 
-# Failed steps go to the summary and the run continues: two custom steps
-# below fail on purpose as a signal, so the retry prompt would fire every run.
+# Failed steps go to the summary and the run continues (`topg` runs the system
+# update alone first and stops if it fails): the firmware custom step below
+# fails on purpose as a signal, so the retry prompt would fire every run.
 ask_retry = false
 
 # The binary is cargo-managed; the Cargo step upgrades it with everything else.
 no_self_update = true
 
 [commands]
-# Replaces the built-in cargo step, which cannot pass --cooldown or choose the
-# installer. The command lives in the `cargo_install_cooldown` fish function;
+# Replaces the built-in cargo step, which cannot pass --cooldown or configure
+# binstall. The command lives in the `cargo_install_cooldown` fish function;
 # fish_trace expands it into the log, which damp records only as this line.
 "Cargo (7d cooldown)" = "fish -c 'set fish_trace 1; cargo_install_cooldown --all'"
-
-# --deny warnings: a yanked or advisoried dependency fails the step, so it
-# shows as FAILED in the summary rather than scrolling past.
-"Cargo audit" = "cargo audit --deny warnings bin ~/.cargo/bin/*"
 
 # fwupdmgr exits 0 when updates are pending and 2 when there are none; the
 # built-in step reports OK either way, so invert it: FAILED in the summary

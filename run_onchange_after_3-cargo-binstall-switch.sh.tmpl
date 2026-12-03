@@ -1,0 +1,17 @@
+#!/bin/bash
+{{- $expires := "2027-06-03" }}
+{{ if lt (now | date "2006-01-02") $expires -}}
+# Switches cargo installs from cargo-auditable builds to cargo-binstall: removes
+# the wrapper chezmoi leaves behind when its source is deleted, uninstalls
+# cargo-auditable, and installs binstall through the cooldown that uses it.
+set -eu
+rm -f -- "${HOME:?}/.local/bin/cargo_auditable"
+if [[ -e "${HOME:?}/.cargo/bin/cargo-auditable" ]]; then
+    cargo uninstall cargo-auditable
+fi
+fish -c 'cargo_install_cooldown cargo-binstall'
+{{- else -}}
+# The rendered script changes on the expiry date, so each machine runs this branch and fails until the file is deleted.
+echo "cargo-binstall-switch expired on {{ $expires }}: delete this script from the chezmoi source" >&2
+exit 1
+{{- end }}
