@@ -134,6 +134,41 @@ bash_case "rsync into skills"          "rsync -a /tmp/skill/ /home/g/dev/work/.c
 bash_case "tee -a into skill"          "echo x | tee -a /home/g/dev/work/.claude/skills/x/SKILL.md" "$WITHOUT_BCP" "deny"
 bash_case "redirect to variable, skill named" $'cat > $S/pr.md <<\'EOF\'\nsee .claude/skills/x/SKILL.md\nEOF' "$WITHOUT_BCP" "deny"
 
+# Writers seen only at a segment's command word, and sed -i past the first option.
+bash_case "sed -i after another option" "sed -E -i 's/a/b/' /home/g/.claude/rules/shell.md" "$WITHOUT_BCP" "deny"
+bash_case "sed -i after the script"     "sed -e 's/a/b/' -i /home/g/.claude/rules/shell.md" "$WITHOUT_BCP" "deny"
+bash_case "install over a rule"         "install -m 644 /tmp/x /home/g/.claude/rules/shell.md" "$WITHOUT_BCP" "deny"
+bash_case "truncate a hook"             "truncate -s 0 /home/g/.claude/hooks/x.py" "$WITHOUT_BCP" "deny"
+bash_case "ln over a rule"              "ln -sf /tmp/x /home/g/.claude/rules/shell.md" "$WITHOUT_BCP" "deny"
+bash_case "awk -i inplace on a rule"    "awk -i inplace '{print}' /home/g/.claude/rules/shell.md" "$WITHOUT_BCP" "deny"
+bash_case "nu inline code saving a rule" "nu -c 'open /tmp/x | save -f /home/g/.claude/rules/x.md'" "$WITHOUT_BCP" "deny"
+bash_case "patch a rule"                "patch /home/g/.claude/rules/shell.md < /tmp/d" "$WITHOUT_BCP" "deny"
+# shellcheck disable=SC2016 # the variable is the command's own, expanded by the hook
+bash_case "variable holding a bare hooks dir" 'D=$HOME/.claude/hooks; echo x >> $D/foo.py' "$WITHOUT_BCP" "deny"
+bash_case "cd into hooks, sed -i on a bare name" "cd /home/g/.claude/hooks && sed -i 's/a/b/' x.py" "$WITHOUT_BCP" "deny"
+bash_case "cd into hooks, redirect to a bare name" "cd /home/g/.claude/hooks && echo x > new.py" "$WITHOUT_BCP" "deny"
+bash_case "rg for a writer's name"      "rg -n 'install|patch|ln -s' /home/g/.claude/skills/" "$WITHOUT_BCP" "fall-through"
+bash_case "cat a nu script"             "cat /home/g/.claude/skills/x/run.nu" "$WITHOUT_BCP" "fall-through"
+bash_case "sed -n with -i in its script" "sed -n '/ -i/p' /home/g/.claude/rules/shell.md" "$WITHOUT_BCP" "fall-through"
+bash_case "cd into hooks, read"         "cd /home/g/.claude/hooks && rg foo" "$WITHOUT_BCP" "fall-through"
+# A relative path resolves against the payload's cwd.
+cwd_case() {
+  local name="$1" cmd="$2" cwd="$3" want="$4" out
+  out=$(jq -n --arg c "$cmd" --arg cwd "$cwd" --arg tr "$WITHOUT_BCP" \
+    '{tool_name:"Bash",tool_input:{command:$c},cwd:$cwd,transcript_path:$tr}' | "$HOOK")
+  if [[ -z "$out" && "$want" == "fall-through" ]] || { [[ -n "$out" && "$want" == "deny" ]]; }; then
+    echo "OK   $name  → $want"; PASS=$((PASS+1))
+  else
+    echo "FAIL $name  → got: ${out:-<empty>}  | want: $want"; FAIL=$((FAIL+1))
+  fi
+}
+cwd_case "cwd in hooks, sed -i on a bare name" "sed -i 's/a/b/' x.py" /home/g/.claude/hooks "deny"
+cwd_case "cwd in hooks, read"           "rg foo" /home/g/.claude/hooks "fall-through"
+cwd_case "cwd in hooks, redirect elsewhere" "echo x > /tmp/out" /home/g/.claude/hooks "fall-through"
+cwd_case "cwd in a profile, relative rule" "sed -i s/a/b/ rules/x.md" /home/g/dev/work/.claude "deny"
+cwd_case "cwd in a profile, other folder" "sed -i s/a/b/ scripts/x.sh" /home/g/dev/work/.claude "fall-through"
+cwd_case "cwd in a skill's run state"   "echo x > out.json" /home/g/.claude/skills/x/runs/r-1 "fall-through"
+
 # Bash: same commands with bcp invoked → fall through.
 bash_case "sed -i, bcp ran"            "sed -i 's/a/b/' /home/g/dev/work/.claude/skills/review-pr/SKILL.md" "$WITH_BCP" "fall-through"
 
@@ -278,6 +313,7 @@ test_case "skill beside it, no review" Edit  "/home/g/dev/unreviewed/.claude/ski
 bash_case "sed -i on CLAUDE.md, no review" "sed -i s/a/b/ /home/g/dev/unreviewed/CLAUDE.md" "$WITH_BCP" "deny"
 bash_case "redirect into CLAUDE.md, no review" "cat /tmp/x > /home/g/dev/unreviewed/CLAUDE.md" "$WITH_BCP" "deny"
 bash_case "cp over CLAUDE.md, no review" "cp /tmp/x /home/g/dev/unreviewed/CLAUDE.md" "$WITH_BCP" "deny"
+bash_case "install over CLAUDE.md, no review" "install /tmp/x /home/g/dev/unreviewed/CLAUDE.md" "$WITH_BCP" "deny"
 bash_case "sed -i on a reviewed CLAUDE.md" "sed -i s/a/b/ /home/g/dev/work/.claude/CLAUDE.md" "$WITH_BCP" "fall-through"
 bash_case "Bash naming CLAUDE.md in text only" "python3 /tmp/x.py --note 'the work CLAUDE.md' && rm /tmp/y" "$WITH_BCP" "fall-through"
 bash_case "sed -n reads CLAUDE.md" "sed -n 1,5p /home/g/dev/unreviewed/CLAUDE.md > /tmp/out" "$WITH_BCP" "fall-through"

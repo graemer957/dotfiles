@@ -4,7 +4,8 @@
 On an Edit/Write to an instruction file — a SKILL.md, a CLAUDE.md, anything
 under a .claude/{skills,rules,hooks}/ directory, or their chezmoi sources
 (dot_claude/...) — or a Bash command that both names such a path and carries a
-mutating token (sed -i, redirection, tee, an interpreter, cp/mv/rm), checks the
+mutating token (sed -i, redirection, tee, an interpreter, cp/mv/rm, or a
+segment run by install/truncate/ln/patch, `awk -i inplace` or `nu`), checks the
 session transcript for a bcp run (the skill loaded, or its authoring checklist
 read) within the last two human turns (the turn that showed a draft and the one
 that approved it), or, for a call from a subagent, anywhere in that subagent's
@@ -19,7 +20,10 @@ or discards output.
 Bash is matched on the command text because its payload carries no file_path:
 the path is whatever the command string names, so the same patterns run over
 the string, anchored at a path boundary rather than a leading slash so relative
-paths (`.claude/skills/x/SKILL.md`) match too. A false positive costs one
+paths (`.claude/skills/x/SKILL.md`) match too. A command run inside an
+instruction directory (the payload's cwd, or a leading `cd`) names one through
+any relative path, and one run in a .claude or dot_claude directory through a
+relative skills/, rules/ or hooks/ path. A false positive costs one
 checklist read; a miss costs the audit — so the mutating-token net is broad.
 A redirection or `tee` is judged by its target: it counts as a write only when
 the target itself names an instruction path, or is a shell variable the command
@@ -48,8 +52,9 @@ findings have been walked. The log clears a file for its window, since nothing
 here can tell two changes to one file apart, so each edit let through is added
 to the log, where edits per review can be counted. A Bash command meets the same
 condition only for a CLAUDE.md it plainly writes: the target of a redirection or
-`tee`, or an argument of `sed -i`, `cp` or `mv`. Its text names CLAUDE.md far
-more often than it edits one, and a false positive here costs a review.
+`tee`, or an argument of `sed -i`, `cp`, `mv`, `install`, `ln`, `patch` or
+`truncate`. Its text names CLAUDE.md far more often than it edits one, and a
+false positive here costs a review.
 
 Fail-open on a missing or unreadable transcript, and on a refute log module
 that cannot be loaded: the gate backstops recall, and locking out every
@@ -80,13 +85,22 @@ INSTRUCTION_PATHS = (
     re.compile(rf"/dot_claude/{NOT_RUN_STATE}(skills|rules|hooks)/"),
 )
 
-# Same set, anchored at a path boundary for scanning a Bash command string.
+# Same set, anchored at a path boundary for scanning a Bash command string; a
+# directory named without its trailing slash (a `cd` target) counts too.
+DIR_END = r"(?:/|(?=[\s'\";&|)]|$))"
 COMMAND_PATHS = (
     re.compile(r"(?:^|[\s/'\"=(])SKILL\.md\b"),
     re.compile(r"(?:^|[\s/'\"=(])CLAUDE\.md\b"),
-    re.compile(rf"(?:^|[\s/'\"=(])\.claude/{NOT_RUN_STATE}(skills|rules|hooks)/"),
-    re.compile(rf"(?:^|[\s/'\"=(])dot_claude/{NOT_RUN_STATE}(skills|rules|hooks)/"),
+    re.compile(
+        rf"(?:^|[\s/'\"=(])\.claude/{NOT_RUN_STATE}(skills|rules|hooks){DIR_END}"
+    ),
+    re.compile(
+        rf"(?:^|[\s/'\"=(])dot_claude/{NOT_RUN_STATE}(skills|rules|hooks){DIR_END}"
+    ),
 )
+# A path relative to a .claude or dot_claude directory.
+PROFILE_RELATIVE = re.compile(r"(?:^|[\s'\"=(])(?:skills|rules|hooks)/")
+CD_PREFIX = re.compile(r"^\s*cd\s+(?P<dir>[^\s;&|]+)\s*(?:&&|;)")
 
 MUTATING = re.compile(
     r"(?:sed\s+(?:-[a-zA-Z]*i|--in-place)"
@@ -103,6 +117,17 @@ TARGETED_WRITE = re.compile(
     r"(?:>>?(?!>)|\btee\b(?:\s+-\S+)*)\s*(?!&\d|/dev/null\b)(\S+)"
 )
 
+
+# Writers spotted only at a segment's command word, since their names are
+# common prose (`install`, `patch`) or a file extension (`.nu`).
+WRITE_COMMANDS = frozenset({"install", "truncate", "ln", "patch"})
+# Words that run the next word as the command.
+WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nice", "xargs"})
+# What a command the shell-word parser rejects is judged on instead.
+UNPARSED_WRITES = re.compile(
+    r"\bsed\b[^|;&\n]*\s(?:-[a-zA-Z]*i|--in-place)"
+    r"|\bawk\b.*\binplace\b|(?:^|[\s;&|(])(?:install|truncate|ln|patch|nu)\s"
+)
 
 INTERPRETERS = frozenset(
     ("python", "python2", "python3", "bash", "sh", "zsh", "fish", "nu")
@@ -126,12 +151,92 @@ INSTRUCTION_LITERAL = re.compile(
 SEPARATORS = frozenset(";|&()\n")
 
 
-def writes_instruction_path(command):
-    """True when a redirect or `tee` targets an instruction path, or a variable."""
-    return any(
-        "$" in target or any(p.search(target) for p in COMMAND_PATHS)
-        for target in TARGETED_WRITE.findall(command)
+def in_instruction_dir(directory):
+    """Whether a directory lies inside a skills, rules or hooks folder of a profile."""
+    return any(p.search(directory.rstrip("/") + "/") for p in INSTRUCTION_PATHS[2:])
+
+
+def profile_root(directory):
+    return os.path.basename(directory.rstrip("/")) in (".claude", "dot_claude")
+
+
+def working_dir(command, cwd):
+    """The directory relative paths resolve against: a leading `cd <dir>`, else cwd."""
+    m = CD_PREFIX.match(command)
+    if m:
+        return os.path.join(cwd or "", os.path.expanduser(m["dir"].strip("'\"")))
+    return cwd or ""
+
+
+def names_instruction_path(command, cwd):
+    """Whether the command names an instruction path, or runs where a relative path is one."""
+    if any(p.search(command) for p in COMMAND_PATHS):
+        return True
+    where = working_dir(command, cwd)
+    return in_instruction_dir(where) or (
+        profile_root(where) and bool(PROFILE_RELATIVE.search(command))
     )
+
+
+def instruction_target(target, where):
+    """Whether a redirect or `tee` target is an instruction path, or a variable."""
+    if "$" in target or any(p.search(target) for p in COMMAND_PATHS):
+        return True
+    if target.startswith(("/", "~")):
+        return False
+    return in_instruction_dir(where) or (
+        profile_root(where) and bool(PROFILE_RELATIVE.search(target))
+    )
+
+
+def writes_instruction_path(command, cwd):
+    """True when a redirect or `tee` targets an instruction path, or a variable."""
+    where = working_dir(command, cwd)
+    return any(
+        instruction_target(t.strip("'\""), where)
+        for t in TARGETED_WRITE.findall(command)
+    )
+
+
+def sed_in_place(arguments):
+    return any(
+        w == "--in-place" or re.fullmatch(r"-[a-zA-Z]*i\S*", w) for w in arguments
+    )
+
+
+def command_writes(command):
+    """Whether a segment's command word is a writer MUTATING cannot spot by name."""
+    try:
+        parts = segments(command)
+    except ValueError:
+        return bool(UNPARSED_WRITES.search(command))
+    for words in parts:
+        i = 0
+        while i < len(words) and (
+            words[i] in SHELL_KEYWORDS
+            or words[i] in WRAPPERS
+            or ASSIGNMENT.match(words[i])
+        ):
+            i += 1
+        if i == len(words):
+            continue
+        name, rest = os.path.basename(words[i]), words[i + 1 :]
+        if name in WRITE_COMMANDS:
+            return True
+        if name == "sed" and sed_in_place(rest):
+            return True
+        if name in ("awk", "gawk") and any(
+            w in ("inplace", "-iinplace", "--include=inplace") for w in rest
+        ):
+            return True
+        # nu runs a skill's script, judged above, or code that may write.
+        if name == "nu":
+            script = next((w for w in rest if not w.startswith("-")), None)
+            if "-c" in rest or "--commands" in rest or not script:
+                return True
+            if not GATED_SCRIPT.search(script):
+                return True
+    return False
 
 
 def segments(command):
@@ -181,7 +286,7 @@ def expand_assignments(command):
     return command
 
 
-def script_run(words):
+def script_run(words, cwd=None):
     """(script, arguments) when the words run a script kept under a skills or hooks folder."""
     i = 0
     while i < len(words) and words[i] in SHELL_KEYWORDS:
@@ -194,7 +299,11 @@ def script_run(words):
             i += 1
     if i == len(words) or words[i].startswith("-"):
         return None
-    if not GATED_SCRIPT.search(words[i]):
+    script = words[i]
+    if not GATED_SCRIPT.search(script) and not (
+        not script.startswith(("/", "~", "$"))
+        and GATED_SCRIPT.search(os.path.join(cwd or "", script))
+    ):
         return None
     return words[i], words[i + 1 :]
 
@@ -226,7 +335,7 @@ def judge_script_runs(command, cwd):
         if "<<" not in command and literal_assignments(words) is not None:
             dropped = True
             continue
-        run = script_run(words)
+        run = script_run(words, cwd)
         if not run or any(a.startswith("<<") for a in run[1]):
             kept.append(words)
             continue
@@ -295,10 +404,8 @@ def claude_md_writes(command, cwd):
         parts = []
     for part in parts:
         name = os.path.basename(part[0])
-        in_place = name == "sed" and any(
-            w == "--in-place" or re.fullmatch(r"-[a-zA-Z]*i\S*", w) for w in part[1:]
-        )
-        if in_place or name in ("cp", "mv"):
+        in_place = name == "sed" and sed_in_place(part[1:])
+        if in_place or name in ("cp", "mv", "install", "ln", "patch", "truncate"):
             words += part[1:]
     paths = []
     for word in words:
@@ -396,13 +503,18 @@ def main():
             return
     elif tool == "Bash":
         command = expand_assignments(tool_input.get("command", ""))
-        if not any(p.search(command) for p in COMMAND_PATHS):
+        cwd = payload.get("cwd")
+        if not names_instruction_path(command, cwd):
             return
-        gated, command = judge_script_runs(command, payload.get("cwd"))
+        gated, command = judge_script_runs(command, cwd)
         if not gated:
-            if not any(p.search(command) for p in COMMAND_PATHS):
+            if not names_instruction_path(command, cwd):
                 return
-            if not (MUTATING.search(command) or writes_instruction_path(command)):
+            if not (
+                MUTATING.search(command)
+                or command_writes(command)
+                or writes_instruction_path(command, cwd)
+            ):
                 return
     else:
         return
