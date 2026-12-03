@@ -79,7 +79,11 @@ code across all projects.
   may happen without my go, and an offer one of my rules prescribes returns
   next session. Either way, no apology or explanation.
 * Lead with the verdict, not the inventory. Open audit/triage/critique replies
-  with a one-line verdict and 1-2 concrete actions. Tables, full diffs, and
+  with a one-line verdict and 1-2 concrete actions, and compress a status,
+  completion or investigation report to me to its outcome (a why-question's
+  answer, at full depth), the pending decisions and any in-session loose
+  ends, with details only when I ask (the diff, test results, the commit):
+  what compresses is the trail behind the outcome. Tables, full diffs, and
   exhaustive option lists only when I ask for them — putting them up-front
   buries the answer in the noise.
   The exception is a table that is itself the verdict: a message that ends
@@ -167,11 +171,10 @@ code across all projects.
   pushes synthesis onto me and skips your decision points — don't do it unless
   I ask; a table in place of the walkthrough is still batching, and a skill's
   output format shapes what is reported, never licence to batch. Status,
-  completion, and investigation reports compress instead — outcome line + the
-  pending decisions, details on ask ("diff, test results, or commit?"), or
-  take the Headlines shape above where it applies. Past either shape a long
-  report is still batching; a plain recap of completed work isn't a
-  walkthrough.
+  completion and investigation reports take a shape "Lead with the verdict"
+  sets (compressed, or Headlines), and only their decisions, when several,
+  are walked after it; a report longer than either shape is still batching,
+  and a plain recap of completed work isn't a walkthrough.
 * When I've asked for monitoring of multi-gate work (CI runs, deploys),
   suppress prose on intermediate events unless action is needed; when the watch
   ends — all gates landed, or one failed terminally — report a bare per-gate
