@@ -10,6 +10,9 @@ hand-back carries them. A file inside a team work tree (a git repo under
 TEAM_ROOT other than the work profile's own) reports only findings the working
 copy adds over HEAD, keyed on rule + line text so shifted line numbers don't
 read as new; pre-existing findings there are the team's, not the session's.
+Findings are grouped under the instruction that governs them: fix every one in
+a personal file, raise them first in a file Graeme reads (READ), or fix only
+the new ones in a team repo.
 Reads (cat, rg) of a Markdown file also trigger a check; that is one redundant
 lint, cheaper than a missed one. A missing rumdl binary blocks until it is
 installed.
@@ -45,6 +48,7 @@ DISABLES = [
     # Obsidian vault notes: H1 section headings; lists flush under headings;
     # Obsidian shows the filename as the title, so a note need not open with one
     (HOME + "/Documents/Obsidian/*.md", "MD013,MD025,MD032,MD041,MD076"),
+    (HOME + "/Documents/Personal/*.md", "MD013,MD025,MD032,MD041,MD076"),
 ]
 DEFAULT_DISABLE = "MD013,MD076"
 # Paths never linted.
@@ -54,6 +58,22 @@ SKIP = [
     "*/.claude/projects/*/memory/*.md",  # Claude's memory: read raw, never rendered
     "*/.claude/skills/synced/*",  # claude.ai sync owns these; a hand fix would not survive it
 ]
+# Markdown Graeme reads himself. Its findings are raised with him before any
+# fix, since a lint rule can fight how he wants the file to read; every other
+# personal file gets every finding fixed, since he doesn't read it for layout.
+READ = [
+    HOME + "/Documents/*",  # his notes vaults
+    "*/README.md",
+]
+FIX_ALL = "Fix every one before hand-back, pre-existing included"
+RAISE = (
+    "Graeme reads these files: raise the findings with him (whether each rule "
+    "suits the file, and whether to fix the older ones) before fixing any"
+)
+TEAM = (
+    "Team repo, listing only what the working copy adds over HEAD: fix these "
+    "before hand-back and leave pre-existing ones unmentioned"
+)
 
 
 def disables_for(path):
@@ -107,12 +127,21 @@ def head_version(path):
     return shown.stdout if shown.returncode == 0 else ""
 
 
+def mode_for(path, team):
+    """The instruction for path's findings: TEAM, RAISE for a file Graeme reads, else FIX_ALL."""
+    if team:
+        return TEAM
+    if any(fnmatch.fnmatch(path, p) for p in READ):
+        return RAISE
+    return FIX_ALL
+
+
 def new_findings(path, disables):
-    """Findings to report: everything for a personal file; for a team-repo file, only those the working copy adds over HEAD."""
+    """(findings, team): everything for a personal file; for a team-repo file, only those the working copy adds over HEAD."""
     current = run_check(path, disables)
     head = head_version(path)
     if head is None:
-        return current
+        return current, False
     with tempfile.TemporaryDirectory() as td:
         tmp = os.path.join(td, os.path.basename(path))
         with open(tmp, "w") as f:
@@ -134,7 +163,7 @@ def new_findings(path, disables):
             seen[k] -= 1
         else:
             fresh.append(f)
-    return fresh
+    return fresh, True
 
 
 def resolve_base(payload):
@@ -180,14 +209,19 @@ def main():
         )
         return
 
-    findings = []
+    by_mode = {}
     for p in paths:
-        for line, col, rule, msg in new_findings(p, disables_for(p)):
-            findings.append(f"{p}:{line}:{col}: [{rule}] {msg}")
-    if findings:
+        found, team = new_findings(p, disables_for(p))
+        for line, col, rule, msg in found:
+            by_mode.setdefault(mode_for(p, team), []).append(
+                f"{p}:{line}:{col}: [{rule}] {msg}"
+            )
+    if by_mode:
         emit(
-            "rumdl findings on Markdown this call touched (team-repo files list only what the working copy adds over HEAD):\n"
-            + "\n".join(findings)
+            "rumdl findings on Markdown this call touched.\n"
+            + "\n".join(
+                f"{mode}:\n" + "\n".join(lines) for mode, lines in by_mode.items()
+            )
         )
 
 

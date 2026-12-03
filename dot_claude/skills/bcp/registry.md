@@ -169,14 +169,14 @@ Index of every Best Current Practice. Each entry's `Home` is where its adherence
 
 ### rumdl-on-markdown
 
-- Statement: every Markdown file a tool call touches, outside the hook's `SKIP` paths, gets `rumdl check` before hand-back, run by the PostToolUse markdown hook with the disable list its `DISABLES` mapping assigns to the path — the mapping is the single home of the per-path lists (MD013 and MD076 off everywhere: soft wrapping and tight lists are the convention), and a by-hand run takes its `-d` list from there. New files pass clean; edits fix the findings they introduced or touched and flag pre-existing ones elsewhere, except in a team repo, where pre-existing ones stay unmentioned. A repo's own config also applies, under the hook's disable list. The tool is required on the machine: the hook blocks on a missing binary until it is installed.
+- Statement: every Markdown file a tool call touches, outside the hook's `SKIP` paths, gets `rumdl check` before hand-back, run by the PostToolUse markdown hook with the disable list its `DISABLES` mapping assigns to the path — the mapping is the single home of the per-path lists (MD013 and MD076 off everywhere: soft wrapping and tight lists are the convention), and a by-hand run takes its `-d` list from there. The hook groups findings under what to do with them: fix all in a personal file, raise with the user first in a file the user reads (its `READ` list), or fix only the new ones in a team repo, where pre-existing ones stay unmentioned. A repo's own config also applies, under the hook's disable list. The tool is required on the machine: the hook blocks on a missing binary until it is installed.
 - Home: ~/.claude/rules/markdown.md (final); the per-path lists, MD013 included, live in the hook's `DISABLES` mapping
 - Trigger: creating or editing any Markdown file
 - Detect: Markdown-touching hand-backs with no rumdl result reported
 
 ### shellcheck-on-shell-scripts
 
-- Statement: every shell script created or edited gets a `shellcheck` run before hand-back — new scripts pass clean; edits fix the findings they introduced or touched and flag pre-existing ones elsewhere. The tool is required on the machine: a missing binary stops the hand-back and is reported.
+- Statement: every shell script created or edited gets a `shellcheck` run before hand-back — the hook groups findings under what to do with them: fix all in a personal script, or only the new ones in a team repo. The tool is required on the machine: a missing binary stops the hand-back and is reported.
 - Home: ~/.claude/rules/shell.md (final)
 - Trigger: creating or editing a shell script (`.sh`/`.bash`; extension-less scripts escape the path trigger)
 - Detect: shell-touching hand-backs with no shellcheck result reported

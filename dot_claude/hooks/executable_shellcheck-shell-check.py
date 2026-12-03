@@ -9,7 +9,8 @@ context so the hand-back carries them. A file inside a team work tree (a git
 repo under TEAM_ROOT other than the work profile's own) reports only findings
 the working copy adds over HEAD, keyed on rule + line text so shifted line
 numbers don't read as new; pre-existing findings there are the team's, not the
-session's. Reads and runs (cat, bash) of a script also trigger a check; that is
+session's. Findings are grouped under the instruction that governs them: fix
+every one in a personal script, only the new ones in a team repo. Reads and runs (cat, bash) of a script also trigger a check; that is
 one redundant lint, cheaper than a missed one. A missing shellcheck binary
 blocks until it is installed.
 """
@@ -33,6 +34,12 @@ HOME = os.path.expanduser("~")
 TEAM_ROOT = HOME + "/dev/work/"
 # The work profile's own repository: personal, though it sits under TEAM_ROOT.
 PERSONAL_REPO = ".claude"
+# What to do with a file's findings, by where it lives.
+FIX_ALL = "Fix every one before hand-back, pre-existing included"
+TEAM = (
+    "Team repo, listing only what the working copy adds over HEAD: fix these "
+    "before hand-back and leave pre-existing ones unmentioned"
+)
 
 
 def run_check(path):
@@ -80,11 +87,11 @@ def head_version(path):
 
 
 def new_findings(path):
-    """Findings to report: everything for a personal file; for a team-repo file, only those the working copy adds over HEAD."""
+    """(findings, team): everything for a personal file; for a team-repo file, only those the working copy adds over HEAD."""
     current = run_check(path)
     head = head_version(path)
     if head is None:
-        return current
+        return current, False
     with tempfile.TemporaryDirectory() as td:
         tmp = os.path.join(td, os.path.basename(path))
         with open(tmp, "w") as f:
@@ -106,7 +113,7 @@ def new_findings(path):
             seen[k] -= 1
         else:
             fresh.append(f)
-    return fresh
+    return fresh, True
 
 
 def resolve_base(payload):
@@ -158,14 +165,19 @@ def main():
         )
         return
 
-    findings = []
+    by_mode = {}
     for p in paths:
-        for line, col, rule, msg in new_findings(p):
-            findings.append(f"{p}:{line}:{col}: [{rule}] {msg}")
-    if findings:
+        found, team = new_findings(p)
+        for line, col, rule, msg in found:
+            by_mode.setdefault(TEAM if team else FIX_ALL, []).append(
+                f"{p}:{line}:{col}: [{rule}] {msg}"
+            )
+    if by_mode:
         emit(
-            "shellcheck findings on shell scripts this call touched (team-repo files list only what the working copy adds over HEAD):\n"
-            + "\n".join(findings)
+            "shellcheck findings on shell scripts this call touched.\n"
+            + "\n".join(
+                f"{mode}:\n" + "\n".join(lines) for mode, lines in by_mode.items()
+            )
         )
 
 

@@ -14,11 +14,8 @@ paths:
   one with a bash shebang) is a bare `shellcheck <file>`. The tool is required
   on this machine: a missing binary blocks the hook, so stop and report it
   rather than hand back unchecked work.
-- In a personal file, fix the findings your edit introduced or touched and
-  raise pre-existing ones in session rather than fixing them, since that
-  widens the diff beyond the change under review. In a team repo (a git work
-  tree under the hook's `TEAM_ROOT`, the work profile's own repository
-  excepted) the hook lists only findings the working copy adds over `HEAD`:
-  fix those before hand-back and leave pre-existing ones unmentioned — the
-  linter isn't team-adopted, so they are neither yours to fix nor worth the
-  user's attention. A new script passes clean.
+- Each group of findings in the hook's report opens with what to do with it:
+  fix all in a personal script, or fix only the listed ones in a team repo.
+  Follow that instruction, since the hook's team-repo check puts a script in
+  the same group every time, where judging each edit drifts. A hand-run
+  follows the instruction the hook would give that path.

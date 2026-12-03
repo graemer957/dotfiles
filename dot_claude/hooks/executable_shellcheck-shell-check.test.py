@@ -80,6 +80,11 @@ with tempfile.TemporaryDirectory(
 
     check("clean script is silent", run_hook(edit(clean)), "")
     check("finding reported", run_hook(edit(unquoted)), "SC2086")
+    check(
+        "personal script: told to fix all",
+        run_hook(edit(unquoted)),
+        "Fix every one before hand-back, pre-existing included:\n",
+    )
     check("Write is checked too", run_hook(edit(unquoted, "Write")), "SC2086")
     check(".bash extension is checked", run_hook(edit(dot_bash)), "SC2086")
     check("non-shell file ignored", run_hook(edit(notes)), "")
@@ -106,6 +111,7 @@ with tempfile.TemporaryDirectory(
 
     team = run_hook(edit(grown), head=UNQUOTED)
     check("team file: finding the edit adds is reported", team, f"{grown}:5:")
+    check("team file: told new only", team, "Team repo, listing only")
     check(
         "team file: pre-existing finding is suppressed",
         "" if f"{grown}:3:" not in team else team,

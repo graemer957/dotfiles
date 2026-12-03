@@ -88,6 +88,35 @@ with tempfile.TemporaryDirectory(
     check(
         "personal file: every finding", run_hook(edit(personal)), "bad.md:2:1: [MD032]"
     )
+    check(
+        "personal file: told to fix all",
+        run_hook(edit(personal)),
+        "Fix every one before hand-back, pre-existing included:\n",
+    )
+    readme = os.path.join(root, "proj/README.md")
+    os.makedirs(os.path.dirname(readme))
+    with open(readme, "w") as f:
+        f.write("text\n- a\n")  # MD032
+    check(
+        "README: raised before fixing",
+        run_hook(edit(readme)),
+        "Graeme reads these files",
+    )
+    check(
+        "notes vault: raised before fixing",
+        hook.mode_for(hook.HOME + "/Documents/Personal/n.md", False),
+        hook.RAISE,
+    )
+    check(
+        "Personal vault takes the notes disable list",
+        hook.disables_for(hook.HOME + "/Documents/Personal/n.md"),
+        "MD025,MD032,MD041",
+    )
+    check(
+        "team repo beats a read path",
+        hook.mode_for(hook.HOME + "/dev/work/app/README.md", True),
+        hook.TEAM,
+    )
     check("team file: pre-existing is silent", run_hook(edit(team), head=committed), "")
 
     with open(team, "w") as f:
@@ -96,6 +125,7 @@ with tempfile.TemporaryDirectory(
         )  # old finding shifts to line 5, new one at line 8
     got = run_hook(edit(team), head=committed)
     check("team file: new finding reported", got, "doc.md:8:1: [MD032]")
+    check("team file: told new only", got, "Team repo, listing only")
     check(
         "team file: shifted one stays quiet", "" if "doc.md:5:" not in got else got, ""
     )

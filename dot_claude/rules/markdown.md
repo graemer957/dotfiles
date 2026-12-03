@@ -15,14 +15,11 @@ paths:
 - Fix findings by hand. `rumdl fmt` and `rumdl check --fix` rewrite every
   fixable rule in the file, including the ones the mapping disables, so an
   auto-fix undoes the deliberate formatting those disables protect.
-- In a personal file, fix the findings your edit introduced or touched and
-  raise pre-existing ones in session rather than fixing them, since that
-  widens the diff beyond the change under review. In a team repo (a git work
-  tree under the hook's `TEAM_ROOT`, the work profile's own repository
-  excepted) the hook lists only findings the working copy adds over `HEAD`:
-  fix those before hand-back and leave pre-existing ones unmentioned — the
-  linter isn't team-adopted, so they are neither yours to fix nor worth the
-  user's attention. A new file passes clean.
+- Each group of findings in the hook's report opens with what to do with it:
+  fix all, raise with the user first, or (in a team repo) fix only the listed
+  ones. Follow that instruction, since the hook's `READ` list and team-repo
+  check put a file in the same group every time, where judging each edit
+  drifts. A hand-run follows the instruction the hook would give that path.
 - A repo's own `rumdl` config also applies, since `rumdl` finds it from the
   file's path; the hook's `-d` list sits on top of it, so a rule the mapping
   disables stays off even where the repo enables it.
