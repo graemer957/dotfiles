@@ -60,6 +60,12 @@ bind C-l next
 # Use Ctrl-A to switch to last window
 bind C-a last-window
 
+# Ctrl-Space twice sends `-` to this session's `graemlin` window, which brings
+# back the last job (exact name: a bare one prefix-matches); nvim panes get
+# Ctrl-Space itself
+bind -n C-Space if -F '#{==:#{pane_current_command},nvim}' 'send-keys C-Space' 'switch-client -T graemlin'
+bind -T graemlin C-Space send-keys -t ':=graemlin' -
+
 # Avoid date/time taking up space
 set -g status-right ''
 set -g status-right-length 0
