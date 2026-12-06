@@ -6,14 +6,14 @@ function _log_summary --argument-names log focus label token --description 'Summ
 
     # Profile by which credentials exist on this machine, not by cwd: the
     # log has no relationship to the directory the wrapper was run from.
+    # A token needs no sign-in file, so it runs in the default config dir
+    # even where the laptop sync has moved dev/work away.
     set -l work_cfg ~/dev/work/.claude
     set -l profile_env
-    if test -r ~/.claude/.credentials.json
-        # personal: default config dir
+    if test -n "$token"; or test -r ~/.claude/.credentials.json
+        # default config dir
     else if test -r $work_cfg/.credentials.json
         set profile_env CLAUDE_CONFIG_DIR=$work_cfg
-        # The token belongs to the personal profile.
-        set token
     else
         echo '_log_summary: no logged-in claude profile; skipping summary' >&2
         return 0
