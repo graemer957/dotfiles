@@ -66,9 +66,16 @@ import importlib.util
 import json
 import os
 import re
-import shlex
 import sys
 from pathlib import Path
+
+from shell_words import (
+    ASSIGNMENT,
+    SHELL_KEYWORDS,
+    command_words,
+    redirect_targets,
+    segments,
+)
 
 CLAUDE_MD = re.compile(r"/CLAUDE\.md$")
 REFUTE_COMMAND = "<command-name>/refute</command-name>"
@@ -111,18 +118,9 @@ MUTATING = re.compile(
     r"|\bcurl\b.*\s(?:-[a-zA-Z]*o|--output)\b|\bwget\b.*\s(?:-[a-zA-Z]*O|--output-document)\b)"
 )
 
-# Writes judged by their target. `(?!>)` keeps `>>` from backtracking to a
-# bare `>` and slipping the target check.
-TARGETED_WRITE = re.compile(
-    r"(?:>>?(?!>)|\btee\b(?:\s+-\S+)*)\s*(?!&\d|/dev/null\b)(\S+)"
-)
-
-
 # Writers spotted only at a segment's command word, since their names are
 # common prose (`install`, `patch`) or a file extension (`.nu`).
 WRITE_COMMANDS = frozenset({"install", "truncate", "ln", "patch"})
-# Words that run the next word as the command.
-WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nice", "xargs"})
 # What a command the shell-word parser rejects is judged on instead.
 UNPARSED_WRITES = re.compile(
     r"\bsed\b[^|;&\n]*\s(?:-[a-zA-Z]*i|--in-place)"
@@ -135,11 +133,6 @@ INTERPRETERS = frozenset(
 )
 # Interpreter flags that take no value and leave the next word the script.
 PLAIN_FLAGS = frozenset({"-u", "-B", "-E", "-I", "-s", "-x"})
-# Words that open a loop or branch body and leave the next word the command.
-SHELL_KEYWORDS = frozenset(
-    {"do", "then", "else", "elif", "if", "while", "until", "!", "time", "{"}
-)
-ASSIGNMENT = re.compile(r"^\w+=")
 LITERAL_ASSIGNMENT = re.compile(r"^(\w+)=([^$`]*)$")
 GATED_SCRIPT = re.compile(
     r"(?:^|/)(?:\.claude|dot_claude)/(?:skills|hooks)/.+(?<!\.md)$"
@@ -148,7 +141,6 @@ GATED_SCRIPT = re.compile(
 INSTRUCTION_LITERAL = re.compile(
     r"(?<!`)(?:SKILL|CLAUDE)\.md|(?:\.claude|dot_claude)/(?:skills|rules|hooks)/"
 )
-SEPARATORS = frozenset(";|&()\n")
 
 
 def in_instruction_dir(directory):
@@ -192,10 +184,7 @@ def instruction_target(target, where):
 def writes_instruction_path(command, cwd):
     """True when a redirect or `tee` targets an instruction path, or a variable."""
     where = working_dir(command, cwd)
-    return any(
-        instruction_target(t.strip("'\""), where)
-        for t in TARGETED_WRITE.findall(command)
-    )
+    return any(instruction_target(t, where) for t in redirect_targets(command))
 
 
 def sed_in_place(arguments):
@@ -207,20 +196,10 @@ def sed_in_place(arguments):
 def command_writes(command):
     """Whether a segment's command word is a writer MUTATING cannot spot by name."""
     try:
-        parts = segments(command)
+        parts = command_words(command)
     except ValueError:
         return bool(UNPARSED_WRITES.search(command))
-    for words in parts:
-        i = 0
-        while i < len(words) and (
-            words[i] in SHELL_KEYWORDS
-            or words[i] in WRAPPERS
-            or ASSIGNMENT.match(words[i])
-        ):
-            i += 1
-        if i == len(words):
-            continue
-        name, rest = os.path.basename(words[i]), words[i + 1 :]
+    for name, rest in parts:
         if name in WRITE_COMMANDS:
             return True
         if name == "sed" and sed_in_place(rest):
@@ -237,22 +216,6 @@ def command_writes(command):
             if not GATED_SCRIPT.search(script):
                 return True
     return False
-
-
-def segments(command):
-    """The command's shell words, split at `;`, `&&`, `||`, `|`, newlines and parentheses."""
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=";|&()<>\n")
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    out, words = [], []
-    for token in lexer:
-        if set(token) <= SEPARATORS:
-            out.append(words)
-            words = []
-        else:
-            words.append(token)
-    out.append(words)
-    return [w for w in out if w]
 
 
 def literal_assignments(words):
@@ -397,7 +360,7 @@ def refute_log():
 
 def claude_md_writes(command, cwd):
     """The CLAUDE.md paths a Bash command plainly writes."""
-    words = [t.strip("'\"") for t in TARGETED_WRITE.findall(command)]
+    words = redirect_targets(command)
     try:
         parts = segments(command)
     except ValueError:

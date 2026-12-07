@@ -41,6 +41,8 @@ import shlex
 import subprocess
 import sys
 
+from shell_words import command_words, redirect_targets
+
 HOME = os.path.expanduser("~")
 SOURCE = os.path.realpath(HOME + "/.local/share/chezmoi")
 CLAUDE_HOME = HOME + "/.claude"
@@ -61,19 +63,9 @@ WRITE_TOKEN = re.compile(
     r"|\bcurl\b.*\s(?:-[a-zA-Z]*o|--output)\b|\bwget\b.*\s(?:-[a-zA-Z]*O|--output-document)\b"
     rf"|commit\.sh|{CHEZMOI}(?:re-)?add\b"
 )
-# A redirect or `tee` is judged by its target, as in bcp-instruction-gate: it
-# writes only when the target is guarded or a variable the command string cannot
-# resolve, so `2>&1`, `/dev/null` and a `>` inside a quoted filter write nothing.
-TARGETED_WRITE = re.compile(
-    r"(?:>>?(?!>)|\btee\b(?:\s+-\S+)*)\s*(?!&\d|/dev/null\b)(\S+)"
-)
 # Writers spotted only at a segment's command word, since their names are
 # common prose (an `echo "== install"` label).
 WRITE_COMMANDS = frozenset({"install", "ln", "patch"})
-# Words that run the next word as the command.
-WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nice", "xargs"})
-ASSIGNMENT = re.compile(r"^\w+=")
-SEPARATORS = frozenset(";|&()\n")
 CHEZMOI_ADD = re.compile(rf"{CHEZMOI}(re-)?add\b(.*?)(?:$|[;&|\n])")
 
 
@@ -202,43 +194,18 @@ def profile_writer(command, cwd):
     return script if script in writers else None
 
 
-def segments(command):
-    """The command's shell words, split at `;`, `&&`, `||`, `|`, newlines and parentheses."""
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=";|&()<>\n")
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    out, current = [], []
-    for token in lexer:
-        if set(token) <= SEPARATORS:
-            out.append(current)
-            current = []
-        else:
-            current.append(token)
-    out.append(current)
-    return [w for w in out if w]
-
-
 def command_writes(command):
     """Whether a segment's command word is a writer named in WRITE_COMMANDS."""
     try:
-        parts = segments(command)
+        parts = command_words(command)
     except ValueError:
         return bool(re.search(r"(?:^|[\s;&|(])(?:install|ln|patch)\s", command))
-    for current in parts:
-        i = 0
-        while i < len(current) and (
-            current[i] in WRAPPERS or ASSIGNMENT.match(current[i])
-        ):
-            i += 1
-        if i < len(current) and os.path.basename(current[i]) in WRITE_COMMANDS:
-            return True
-    return False
+    return any(name in WRITE_COMMANDS for name, _ in parts)
 
 
 def redirects_to_guarded(command, cwd):
     """Whether a redirect or `tee` targets a guarded path, or a variable."""
-    for target in TARGETED_WRITE.findall(command):
-        target = target.strip("'\"")
+    for target in redirect_targets(command):
         if "$" in target:
             return True
         path = os.path.expanduser(target)

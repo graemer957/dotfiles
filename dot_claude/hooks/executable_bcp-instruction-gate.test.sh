@@ -349,7 +349,7 @@ fi
 # A hook installed without the refute skill beside it lets the edit through.
 ALONE=$(mktemp -d)
 mkdir -p "$ALONE/hooks"
-cp "$HOOK" "$(dirname "$0")/bcp_window.py" "$ALONE/hooks/"
+cp "$HOOK" "$(dirname "$0")/bcp_window.py" "$(dirname "$0")/shell_words.py" "$ALONE/hooks/"
 out=$(jq -n --arg tr "$WITH_BCP" \
   '{tool_name:"Edit",tool_input:{file_path:"/home/g/dev/unreviewed/CLAUDE.md"},transcript_path:$tr}' | "$ALONE/hooks/bcp-instruction-gate.py")
 if [[ -z "$out" ]]; then

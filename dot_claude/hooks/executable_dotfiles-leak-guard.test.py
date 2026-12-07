@@ -233,6 +233,11 @@ check(
     "`ZED-12`",
 )
 check(
+    "install run after a branch keyword, copying a term into a managed file",
+    run_hook(bash(f"if true; then install -m644 {TMP}/msg.txt {MANAGED}\nfi")),
+    "`ZED-12`",
+)
+check(
     "a redirect appending a term to a managed file",
     run_hook(bash(f"echo Zanzibar >> {MANAGED}")),
     "`Zanzibar`",
