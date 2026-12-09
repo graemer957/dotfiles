@@ -1,3 +1,8 @@
 README.md
 
 **/__pycache__
+
+# Tests for scripts on PATH stay in the source, beside what they test.
+.local/bin/*.test.sh
+.local/bin/*.mutate.py
+.config/fish/functions/*.test.sh
