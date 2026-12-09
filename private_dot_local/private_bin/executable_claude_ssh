@@ -218,15 +218,17 @@ run_sign() {
     context "$subject"
 
     # Outside WORK, or with any other key, Graeme approves the signature himself.
+    # op-ssh-sign signs through the agent at SSH_AUTH_SOCK when that agent holds
+    # the key, with no prompt, so each hand-off runs without one.
     if ! in_work; then
         log "handed to op-ssh-sign, outside $WORK | $ctx"
-        exec "$OP_SSH_SIGN" "$@"
+        exec env -u SSH_AUTH_SOCK "$OP_SSH_SIGN" "$@"
     fi
     read_pub "$sign_pub" || die "$sign_pub is missing or unusable." "Graeme: run 'chezmoi apply' to write it."
     read -r _ asked _ <"$keyfile"
     if [[ $asked != "$blob" ]]; then
         log "handed to op-ssh-sign, not the work key | $ctx"
-        exec "$OP_SSH_SIGN" "$@"
+        exec env -u SSH_AUTH_SOCK "$OP_SSH_SIGN" "$@"
     fi
     ensure sign
     exec 9>&-
