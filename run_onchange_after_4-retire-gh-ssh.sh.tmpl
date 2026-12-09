@@ -1,0 +1,10 @@
+#!/bin/bash
+{{- $expires := "2027-06-09" }}
+{{ if lt (now | date "2006-01-02") $expires -}}
+# Removes the retired gh_ssh link, which chezmoi leaves behind when its source is deleted.
+rm -f -- "${HOME:?}/.local/bin/gh_ssh"
+{{- else -}}
+# The rendered script changes on the expiry date, so each machine runs this branch and fails until the file is deleted.
+echo "retire-gh-ssh expired on {{ $expires }}: delete this script from the chezmoi source" >&2
+exit 1
+{{- end }}

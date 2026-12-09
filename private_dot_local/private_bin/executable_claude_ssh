@@ -12,7 +12,6 @@
 #   claude_keys [--renew]  for people: which agents the log says still hold keys, until when;
 #                          --renew first reloads both keys into the jobs' shared agent for a
 #                          fresh SHARED_LIFETIME, one 1Password prompt at a time Graeme picks
-#   gh_ssh                 claude_ssh, by its name in sessions started before v0.3
 #
 # --shared, and every claude_sign call, means the agent is one that jobs share:
 # it serves WORK only, and one load brings in both keys.
@@ -297,7 +296,7 @@ renew_shared() {
 }
 
 case $me in
-    claude_ssh|gh_ssh) run_ssh "$@" ;;
+    claude_ssh)        run_ssh "$@" ;;
     claude_sign)       run_sign "$@" ;;
     claude_keys)       case ${1-} in
                            --renew) renew_shared ;;
@@ -305,5 +304,5 @@ case $me in
                            *)       die "unknown option '$1'; claude_keys takes only --renew" ;;
                        esac
                        list_keys ;;
-    *)                 die "called as '$me'; expected claude_ssh, claude_sign, claude_keys or gh_ssh" ;;
+    *)                 die "called as '$me'; expected claude_ssh, claude_sign or claude_keys" ;;
 esac
