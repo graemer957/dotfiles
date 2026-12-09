@@ -1,0 +1,23 @@
+{
+  "$schema": "https://www.schemastore.org/claude-code-keybindings.json",
+  "$docs": "https://code.claude.com/docs/en/keybindings",
+  "bindings": [
+    {
+      "context": "Global",
+      "bindings": {
+        "ctrl+o": null
+      }
+    },
+    {
+      "context": "Scroll",
+      "bindings": {
+        "meta+k": "scroll:halfPageUp",
+        "meta+j": "scroll:halfPageDown",
+        "meta+h": "scroll:top",
+        "meta+l": "scroll:bottom",
+        "ctrl+home": null,
+        "ctrl+end": null
+      }
+    }
+  ]
+}
