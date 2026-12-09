@@ -3,6 +3,8 @@
 # flag on the next release, and an entry left after that would hide a real one,
 # so this fails when an entry can go and topgrade's summary shows it.
 function aur_nowarn_check --description 'Flag paru NoWarn entries the AUR no longer marks out of date'
+    # chezmoi deploys paru.conf to every host; only hosts with paru use it.
+    command -q paru; or return 0
     set -l conf ~/.config/paru/paru.conf
     test -e $conf; or return 0
     set -l pkgs (string match -rg '^\s*NoWarn\s*=\s*(.*)' <$conf | string split -n ' ')
