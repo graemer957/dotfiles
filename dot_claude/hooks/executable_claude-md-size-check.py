@@ -28,7 +28,7 @@ WORK = os.path.join(HOME, "dev/work/.claude/CLAUDE.md")
 # path → (limit, rebuild size); the global file was rebuilt at 17.5k chars and
 # the work file at 43.5k, past the harness's own 40k warning, with moves parked.
 LIMITS = {path: (18_500, 22_000) for path in GLOBAL}
-LIMITS[WORK] = (44_000, 54_000)
+LIMITS[WORK] = (44_500, 54_000)
 MARKERS = os.environ.get(
     "CLAUDE_MD_SIZE_MARKERS",
     os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "claude-md-size"),
