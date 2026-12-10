@@ -11,10 +11,10 @@
     {
       "context": "Scroll",
       "bindings": {
-        "meta+k": "scroll:halfPageUp",
-        "meta+j": "scroll:halfPageDown",
-        "meta+h": "scroll:top",
-        "meta+l": "scroll:bottom",
+        "ctrl+meta+k": "scroll:halfPageUp",
+        "ctrl+meta+j": "scroll:halfPageDown",
+        "ctrl+meta+h": "scroll:top",
+        "ctrl+meta+l": "scroll:bottom",
         "ctrl+home": null,
         "ctrl+end": null
       }

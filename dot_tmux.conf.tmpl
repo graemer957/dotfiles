@@ -20,6 +20,11 @@ bind a send-prefix
 # The time tmux waits after receiving an Escape key to see if it is part of a longer key sequence
 set -s escape-time 0
 
+# Send unambiguous modified-key codes to programs that ask for them (claude
+# code, neovim, fish). Without them Ctrl+Alt+h arrives as Alt+Backspace and
+# Ctrl+Alt+j as Alt+Enter, which breaks claude code's scroll bindings
+set -s extended-keys on
+
 # If on, tmux will set the title of the outside terminal
 set -g set-titles on
 
