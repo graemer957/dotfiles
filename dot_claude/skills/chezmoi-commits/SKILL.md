@@ -160,7 +160,9 @@ that covers it, with a regression test beside it, choosing what to build from
 build and the line of this file that calls the script need no go-ahead beyond
 step 3's `chezmoi` hand-off; any other change to this file's text takes the steps
 above. Record the outcome in the cell whenever it changes, a first check that
-finds nothing included. Of this check, chat carries one line per script built or
-changed, with any changed line of this file as an inline diff; a declined
-candidate goes in the cell alone and a clean check nowhere, since it leaves the
-reader nothing to act on.
+finds nothing included. Of this check, chat carries a line only for a script
+change that alters something the reader uses, such as a tool on their PATH, or
+needs a step from them, worded as the change itself, and any changed line of this
+file as an inline diff. Every other script built or changed goes in the cell
+alone, like a declined candidate, and a clean check nowhere, since none of these
+leaves the reader anything to act on.
