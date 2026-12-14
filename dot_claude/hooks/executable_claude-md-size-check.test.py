@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix="claude-md-size-test.") as root:
     target = os.path.join(root, "CLAUDE.md")
     other = os.path.join(root, "README.md")
     hook.MARKERS = os.path.join(root, "markers")
-    hook.LIMITS = {target: (100, 200)}
+    hook.REBUILD_AT = {target: 200}
 
     def size(n):
         with open(target, "w") as f:
@@ -58,29 +58,20 @@ with tempfile.TemporaryDirectory(prefix="claude-md-size-test.") as root:
             "tool_input": {"file_path": path},
         }
 
-    size(50)
-    check("under limit is silent", run(edit(target)), "")
-    size(150)
-    check("over limit warns", run(edit(target)), "over its 100 limit")
+    size(199)
+    check("below rebuild size is silent", run(edit(target)), "")
+    size(200)
+    check("rebuild size advises a pass", run(edit(target)), "first-principles")
     check("second edit same session is silent", run(edit(target)), "")
-    check("new session warns again", run(edit(target, "s2")), "what grew it")
+    check("new session advises again", run(edit(target, "s2")), "past the 200")
     check("other file is silent", run(edit(other, "s3")), "")
     check(
-        "bash naming the file warns",
+        "bash naming the file advises",
         run({"session_id": "s4", "tool_input": {"command": f"cp x {target}"}}),
-        "over its 100 limit",
+        "first-principles",
     )
-    below = run(edit(target, "s5"))
-    check("below rebuild size still warns", below, "over its 100 limit")
-    check(
-        "below rebuild size has no rebuild advice",
-        "first-principles" if "first-principles" in below else "",
-        "",
-    )
-    size(250)
-    check("rebuild size advises a pass", run(edit(target, "s6")), "first-principles")
     os.remove(target)
-    check("missing file is silent", run(edit(target, "s7")), "")
+    check("missing file is silent", run(edit(target, "s5")), "")
 
 print(f"\n{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

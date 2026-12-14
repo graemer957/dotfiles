@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Warn when an edit grows an always-loaded CLAUDE.md past its size limit.
+"""Say when an always-loaded CLAUDE.md has grown enough to need a rebuild.
 
-PostToolUse on Edit, Write and Bash: when the call names a file in LIMITS (by
-file_path, or anywhere in a Bash command's text) and that file is now over its
-limit, adds context asking for a one-line word with Graeme and carrying the
-test that decides between raising the limit, trimming, and a fresh
-first-principles pass. Rules accrete one reasonable edit at a time, so the
-check sits at the edit that grows the file rather than waiting for the next
-rebuild. Once per file per session, marked in a tmpfs directory, since a run
-of edits past the limit is one conversation, not several.
+PostToolUse on Edit, Write and Bash: when the call names a file in REBUILD_AT
+(by file_path, or anywhere in a Bash command's text) and that file has reached
+its rebuild size, adds context asking for a first-principles pass to be put to
+Graeme. Growth short of that size is silent, since it leaves Graeme nothing to
+do. Rules accrete one reasonable edit at a time, so the check sits at the edit
+that grows the file. Once per file per session, marked in a tmpfs directory,
+since a run of edits past the size is one conversation, not several.
 
-A limit is raised only on Graeme's word, by editing its number here. REBUILD is
-the size at which the growth since the last rebuild calls for a new pass.
+A size changes only on Graeme's word or with a rebuild, by editing its number
+here.
 """
 
 import json
@@ -25,25 +24,19 @@ GLOBAL = (
 )
 # The work profile's file, which imports the global one; not managed by chezmoi.
 WORK = os.path.join(HOME, "dev/work/.claude/CLAUDE.md")
-# path → (limit, rebuild size); the global file was rebuilt at 17.5k chars and
-# the work file at 43.5k, past the harness's own 40k warning, with moves parked.
-LIMITS = {path: (18_500, 22_000) for path in GLOBAL}
-LIMITS[WORK] = (44_500, 54_000)
+# path → rebuild size, about a quarter past the size at its last rebuild: 17.5k
+# characters for the global file and 43.5k for the work file.
+REBUILD_AT = {path: 22_000 for path in GLOBAL}
+REBUILD_AT[WORK] = 54_000
 MARKERS = os.environ.get(
     "CLAUDE_MD_SIZE_MARKERS",
     os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "claude-md-size"),
 )
 
 NOTE = (
-    "{path} is now {size:,} characters, over its {limit:,} limit. Tell Graeme in "
-    "one line what grew it, with your recommendation. Raise the limit when the "
-    "new text is needed on every request (not bound to a file type or task), "
-    "serves one of his goals or stops a recurring mistake, and no hook, rule or "
-    "skill could hold it; otherwise move it to a rule or skill, or cut it. {rebuild}"
-)
-REBUILD_DUE = (
-    "At {rebuild:,} characters or more the file has grown a quarter past its last "
-    "rebuild, so recommend a first-principles pass, following the bcp skill's "
+    "{path} is now {size:,} characters, past the {rebuild:,} that calls for a "
+    "rebuild, about a quarter more than at its last one. Tell Graeme so in one "
+    "line and recommend a first-principles pass, following the bcp skill's "
     '"Rebuilding a CLAUDE.md".'
 )
 
@@ -51,7 +44,9 @@ REBUILD_DUE = (
 def named(payload):
     tool_input = payload.get("tool_input") or {}
     text = str(tool_input.get("file_path") or tool_input.get("command") or "")
-    return [path for path in LIMITS if path in text or path.replace(HOME, "~") in text]
+    return [
+        path for path in REBUILD_AT if path in text or path.replace(HOME, "~") in text
+    ]
 
 
 def first_time(session, path):
@@ -77,13 +72,10 @@ def main():
                 size = len(f.read())
         except OSError:
             continue
-        limit, rebuild = LIMITS[path]
-        if size <= limit or not first_time(payload.get("session_id") or "", path):
+        rebuild = REBUILD_AT[path]
+        if size < rebuild or not first_time(payload.get("session_id") or "", path):
             continue
-        due = REBUILD_DUE.format(rebuild=rebuild) if size >= rebuild else ""
-        notes.append(
-            NOTE.format(path=path, size=size, limit=limit, rebuild=due).strip()
-        )
+        notes.append(NOTE.format(path=path, size=size, rebuild=rebuild))
     if notes:
         print(
             json.dumps(
