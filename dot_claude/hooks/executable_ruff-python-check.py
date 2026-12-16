@@ -34,7 +34,7 @@ TEAM_ROOT = HOME + "/dev/work/"
 # The work profile's own repository: personal, though it sits under TEAM_ROOT.
 PERSONAL_REPO = ".claude"
 CHEZMOI_SOURCE = HOME + "/.local/share/chezmoi/"
-TEAM_SKIP_UNTIL = datetime.date(2026, 12, 16)
+TEAM_SKIP_UNTIL = datetime.date(2027, 3, 16)
 
 
 def team_tree(top):
