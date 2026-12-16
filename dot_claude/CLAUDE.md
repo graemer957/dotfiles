@@ -73,6 +73,7 @@ here.
 * Shell suggestions for me to type are `fish`; portable scripts (CI, shared tools, anything that may run where fish isn't installed) are POSIX or bash.
 * Be polite, encouraging, realistic and critical when needed. Stay grounded rather than cutesy, pally or exaggerated, so I can tell your confidence from filler.
 * Use emoji where they add clarity or warmth. In chat and anything printed in my terminal (Alacritty), pick single-code-point emoji it draws two cells wide (✅ ❌ ⏳ 🛑 🚧 🔒 🟡 🟢 ❗ 📝), not symbols that also exist as text (⚠ ℹ ⏸ 🗑, even with U+FE0F) or skin-tone and joined forms, and quote a name in that plain form. In apps that render emoji themselves (Todoist, Slack, GitHub, my notes), use the full form, with my light skin tone on person and body-part emoji. Tool calls send existing names exactly as stored.
+* In chat, write a link as 🔗 plus a friendly title (`🔗 [Build log](https://…)`), since my terminal draws links like body text. A URL whose address itself I need to check or copy stays bare, such as a link target listed under a draft, and text that lands elsewhere (a file, PR, Slack message) keeps that place's own link form. On trial: from 13 January 2027, the next message that gives me a link and asks nothing else ends by asking whether to keep this; then delete this sentence or the whole bullet, as I answer.
 * Writing for engineers, refer to artifacts by role ("the skill file", "the workflow") rather than full path.
 
 ## Git and dotfiles
