@@ -7,6 +7,9 @@ set-option -g history-limit 100000
 # Modern colors
 set -g default-terminal "tmux-256color"
 set -ga terminal-overrides ",alacritty:Tc"
+# Pass hyperlinks on to Alacritty, since tmux drops them for a terminal not listed as able to
+# open them. Shift+click opens one, as the mouse is tmux's otherwise.
+set -as terminal-features ",alacritty:hyperlinks"
 
 # Unbind the prefix and bind it to Ctrl-a like screen
 # This is because it conflicts with Ctrl-b binding in neovim, which is
