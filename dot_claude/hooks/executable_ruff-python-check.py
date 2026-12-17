@@ -26,20 +26,19 @@ import shutil
 import subprocess
 import sys
 
+from lint_common import (
+    TEAM_ROOT,  # noqa: F401 - the tests read it here
+    block,
+    emit,
+    resolve_base,
+    team_tree,
+)
+
 PY_TOKEN = re.compile(r"[\w./~-]+\.py\b")
-CD_PREFIX = re.compile(r"^\s*cd\s+(?P<dir>[^\s;&|]+)\s*(?:&&|;)")
 
 HOME = os.path.expanduser("~")
-TEAM_ROOT = HOME + "/dev/work/"
-# The work profile's own repository: personal, though it sits under TEAM_ROOT.
-PERSONAL_REPO = ".claude"
 CHEZMOI_SOURCE = HOME + "/.local/share/chezmoi/"
 TEAM_SKIP_UNTIL = datetime.date(2027, 3, 16)
-
-
-def team_tree(top):
-    """Whether a git toplevel is a team work tree."""
-    return (top + "/").startswith(TEAM_ROOT) and top != TEAM_ROOT + PERSONAL_REPO
 
 
 def in_team_repo(path):
@@ -74,16 +73,6 @@ def findings(path):
             lines = f"{path}: would be reformatted by `ruff format`"
         out.append(lines)
     return out
-
-
-def resolve_base(payload):
-    """Directory bare paths resolve against: a Bash command's leading `cd <dir> &&`, else the session cwd."""
-    base = payload.get("cwd") or os.getcwd()
-    if payload.get("tool_name") == "Bash":
-        m = CD_PREFIX.match(payload.get("tool_input", {}).get("command", ""))
-        if m:
-            base = os.path.join(base, os.path.expanduser(m["dir"].strip("'\"")))
-    return base
 
 
 def touched_paths(payload):
@@ -141,23 +130,6 @@ def main():
 
     if notes:
         emit("\n".join(notes))
-
-
-def emit(text):
-    print(
-        json.dumps(
-            {
-                "hookSpecificOutput": {
-                    "hookEventName": "PostToolUse",
-                    "additionalContext": text,
-                }
-            }
-        )
-    )
-
-
-def block(reason):
-    print(json.dumps({"decision": "block", "reason": reason}))
 
 
 if __name__ == "__main__":
