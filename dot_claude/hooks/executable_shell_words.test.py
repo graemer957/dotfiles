@@ -65,6 +65,7 @@ check(
     redirect_targets("a > out && b >>log"),
     ["out", "log"],
 )
+check("the clobber >| gives its target", redirect_targets("a >| f.md"), ["f.md"])
 check("tee with flags gives its target", redirect_targets("a | tee -a f"), ["f"])
 check("a quoted target loses its quotes", redirect_targets('a > "f.md"'), ["f.md"])
 check("2>&1 is no target", redirect_targets("rg x 2>&1"), [])

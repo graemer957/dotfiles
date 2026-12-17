@@ -16,9 +16,10 @@ import os
 import re
 import shlex
 
-# `(?!>)` keeps `>>` from backtracking to a bare `>` and slipping the target check.
+# `(?!>)` keeps `>>` from backtracking to a bare `>` and slipping the target check;
+# `>|` is the clobber redirect, which writes past `noclobber`.
 TARGETED_WRITE = re.compile(
-    r"(?:>>?(?!>)|\btee\b(?:\s+-\S+)*)\s*(?!&\d|/dev/null\b)(\S+)"
+    r"(?:(?:>>|>\|?)(?!>)|\btee\b(?:\s+-\S+)*)\s*(?!&\d|/dev/null\b)(\S+)"
 )
 # Words that run the next word as the command.
 WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nice", "xargs"})

@@ -4,8 +4,8 @@
 On an Edit/Write to an instruction file — a SKILL.md, a CLAUDE.md, anything
 under a .claude/{skills,rules,hooks}/ directory, or their chezmoi sources
 (dot_claude/...) — or a Bash command that both names such a path and carries a
-mutating token (sed -i, redirection, tee, an interpreter, cp/mv/rm, or a
-segment run by install/truncate/ln/patch, `awk -i inplace` or `nu`), checks the
+mutating token (sed -i, redirection, tee, python/perl/ruby/node, cp/mv/rm, or a
+segment run by install/truncate/ln/patch, a shell, `awk -i inplace` or `nu`), checks the
 session transcript for a bcp run (the skill loaded, or its authoring checklist
 read) within the last two human turns (the turn that showed a draft and the one
 that approved it), or, for a call from a subagent, anywhere in that subagent's
@@ -119,12 +119,15 @@ MUTATING = re.compile(
 )
 
 # Writers spotted only at a segment's command word, since their names are
-# common prose (`install`, `patch`) or a file extension (`.nu`).
-WRITE_COMMANDS = frozenset({"install", "truncate", "ln", "patch"})
+# common prose (`install`, `patch`) or a file extension (`.nu`, `.sh`). A shell
+# runs a script or command line that may write whatever it is handed.
+SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "fish"})
+WRITE_COMMANDS = frozenset({"install", "truncate", "ln", "patch"}) | SHELLS
 # What a command the shell-word parser rejects is judged on instead.
 UNPARSED_WRITES = re.compile(
     r"\bsed\b[^|;&\n]*\s(?:-[a-zA-Z]*i|--in-place)"
-    r"|\bawk\b.*\binplace\b|(?:^|[\s;&|(])(?:install|truncate|ln|patch|nu)\s"
+    r"|\bawk\b.*\binplace\b"
+    r"|(?:^|[\s;&|(])(?:install|truncate|ln|patch|nu|bash|sh|zsh|dash|ksh|fish)\s"
 )
 
 INTERPRETERS = frozenset(

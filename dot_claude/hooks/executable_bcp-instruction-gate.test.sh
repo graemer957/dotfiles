@@ -143,6 +143,12 @@ bash_case "ln over a rule"              "ln -sf /tmp/x /home/g/.claude/rules/she
 bash_case "awk -i inplace on a rule"    "awk -i inplace '{print}' /home/g/.claude/rules/shell.md" "$WITHOUT_BCP" "deny"
 bash_case "nu inline code saving a rule" "nu -c 'open /tmp/x | save -f /home/g/.claude/rules/x.md'" "$WITHOUT_BCP" "deny"
 bash_case "patch a rule"                "patch /home/g/.claude/rules/shell.md < /tmp/d" "$WITHOUT_BCP" "deny"
+bash_case "clobber redirect into a rule" "echo hi >| /home/g/.claude/rules/a.md" "$WITHOUT_BCP" "deny"
+bash_case "bash script handed a rule"   "bash ~/bin/fix.sh /home/g/.claude/rules/a.md" "$WITHOUT_BCP" "deny"
+bash_case "sh script handed a rule"     "sh ./edit.sh /home/g/.claude/rules/a.md" "$WITHOUT_BCP" "deny"
+bash_case "fish -c naming a rule"       "fish -c 'string replace a b < /home/g/.claude/rules/a.md'" "$WITHOUT_BCP" "deny"
+bash_case "cat a .sh test"              "cat /home/g/.claude/hooks/x.test.sh" "$WITHOUT_BCP" "fall-through"
+bash_case "rg for a shell's name"       "rg -n 'bash|sh ' /home/g/.claude/rules/" "$WITHOUT_BCP" "fall-through"
 # shellcheck disable=SC2016 # the variable is the command's own, expanded by the hook
 bash_case "variable holding a bare hooks dir" 'D=$HOME/.claude/hooks; echo x >> $D/foo.py' "$WITHOUT_BCP" "deny"
 bash_case "cd into hooks, sed -i on a bare name" "cd /home/g/.claude/hooks && sed -i 's/a/b/' x.py" "$WITHOUT_BCP" "deny"
