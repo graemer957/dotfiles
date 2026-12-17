@@ -247,6 +247,32 @@ check(
     run_hook(bash(f'f={MANAGED} && echo Zanzibar > "$f"')),
     "`Zanzibar`",
 )
+PUB = CLAUDE + "/skills/pub"
+check(
+    "a relative redirect after a cd into a guarded directory",
+    run_hook(bash(f"cd {PUB} && echo Zanzibar > y.md")),
+    "`Zanzibar`",
+)
+check(
+    "a relative tee after a cd into a guarded directory",
+    run_hook(bash(f"cd {PUB} && echo Zanzibar | tee y.md")),
+    "`Zanzibar`",
+)
+check(
+    "a relative append after a cd into a guarded directory",
+    run_hook(bash(f"cd {PUB}; printf Zanzibar >> y.md")),
+    "`Zanzibar`",
+)
+check(
+    "a relative redirect after a cd into the private tree",
+    run_hook(bash(f"cd {PRIVATE} && echo Zanzibar > y.md")),
+    "",
+)
+check(
+    "an absolute redirect elsewhere after a cd into a guarded directory",
+    run_hook(bash(f"cd {PUB} && echo Zanzibar > {TMP}/out.md")),
+    "",
+)
 REFUTE_LOG = CLAUDE + "/skills/refute/refute_log.py"
 write(REFUTE_LOG, "# writes under $CLAUDE_CONFIG_DIR\n")
 write(CLAUDE + "/skills/pub/tally.py", "# writes beside itself\n")

@@ -23,7 +23,9 @@ mention goes through.
 - Bash naming a guarded path (or run from inside the source) with a write
   token: a term in the command text, or in any non-guarded file it names
   (a commit message file, a copy source). A bare word names a file when one
-  of that name exists in the cwd. `chezmoi add` and `chezmoi re-add`: a term
+  of that name exists in the cwd. A relative redirect or `tee` target is
+  judged from the cwd and from each directory a `cd` in the command moves to.
+  `chezmoi add` and `chezmoi re-add`: a term
   counted more often in each named live file than in its source copy, every
   managed file for a `re-add` that names none.
 
@@ -67,6 +69,7 @@ WRITE_TOKEN = re.compile(
 # common prose (an `echo "== install"` label).
 WRITE_COMMANDS = frozenset({"install", "ln", "patch"})
 CHEZMOI_ADD = re.compile(rf"{CHEZMOI}(re-)?add\b(.*?)(?:$|[;&|\n])")
+CD = re.compile(r"(?:^|[;&|(\n])\s*(?:cd|pushd)\s+([^\s;&|)]+)")
 
 
 def load_patterns():
@@ -203,13 +206,30 @@ def command_writes(command):
     return any(name in WRITE_COMMANDS for name, _ in parts)
 
 
+def working_dirs(command, cwd):
+    """The cwd and each directory a `cd` or `pushd` in the command moves to."""
+    dirs = [cwd]
+    for target in CD.findall(command):
+        target = os.path.expanduser(target.strip("'\""))
+        dirs.append(os.path.join(dirs[-1], target))
+    return dirs
+
+
 def redirects_to_guarded(command, cwd):
-    """Whether a redirect or `tee` targets a guarded path, or a variable."""
+    """Whether a redirect or `tee` targets a guarded path, or a variable.
+
+    A relative target counts when it is guarded from any directory the command
+    runs in, since `cd <guarded dir> && echo X > y.md` writes there.
+    """
+    dirs = working_dirs(command, cwd)
     for target in redirect_targets(command):
         if "$" in target:
             return True
         path = os.path.expanduser(target)
-        if guarded(path if os.path.isabs(path) else os.path.join(cwd, path)):
+        if os.path.isabs(path):
+            if guarded(path):
+                return True
+        elif any(guarded(os.path.join(d, path)) for d in dirs):
             return True
     return False
 
