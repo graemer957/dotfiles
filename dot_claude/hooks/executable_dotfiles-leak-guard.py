@@ -243,7 +243,19 @@ def writes(command, cwd):
 
 
 def check_bash(patterns, command, cwd):
-    hits = []
+    """The terms the command would publish, and where the denial says they are.
+
+    The place names the text each term came from and the guarded path that made
+    the command count as writing to the dotfiles, since a path-shaped word in
+    the command (a comment in a heredoc) can be what made it count.
+    """
+    hits, found_in = [], []
+
+    def note(found, where):
+        if found:
+            hits.extend(found)
+            found_in.append(where)
+
     for match in CHEZMOI_ADD.finditer(command):
         targets = path_tokens(match.group(2), cwd)
         if match.group(1) and not targets:
@@ -256,16 +268,23 @@ def check_bash(patterns, command, cwd):
             ]
         for path, source in pairs:
             if not SELF.search(path):
-                hits += added(patterns, read(path), read(source))
+                note(added(patterns, read(path), read(source)), path)
+    parts = []
+    if found_in:
+        parts.append(f"{', '.join(found_in)}, which `chezmoi add` would publish")
     runs = profile_writer(command, cwd)
     paths = [p for p in path_tokens(command, cwd) if os.path.realpath(p) != runs]
-    touches = guarded(cwd) or any(guarded(p) for p in paths)
-    if touches and writes(command, cwd):
-        hits += added(patterns, command)
+    via = cwd if guarded(cwd) else next((p for p in paths if guarded(p)), None)
+    written_from = len(found_in)
+    if via and writes(command, cwd):
+        note(added(patterns, command), "the command text")
         for path in paths:
             if not guarded(path):
-                hits += added(patterns, read(path))
-    return hits
+                note(added(patterns, read(path)), path)
+    if len(found_in) > written_from:
+        named = ", ".join(found_in[written_from:])
+        parts.append(f"{named} (this command writes to the dotfiles at {via})")
+    return hits, "; ".join(parts)
 
 
 def check_file(patterns, tool, args):
@@ -289,10 +308,9 @@ def main():
     args = payload.get("tool_input", {}) or {}
     patterns = load_patterns()
     if tool == "Bash":
-        hits = check_bash(
+        hits, where = check_bash(
             patterns, args.get("command", ""), payload.get("cwd") or os.getcwd()
         )
-        where = "this command"
     elif tool in ("Edit", "MultiEdit", "Write"):
         hits = check_file(patterns, tool, args)
         where = args.get("file_path", "")

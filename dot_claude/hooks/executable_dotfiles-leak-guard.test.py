@@ -408,6 +408,30 @@ check(
     "",
 )
 
+# Where a denial says the term came from
+write(HOME + "/dev/work/proj/justfile", "token from Zanzibar\n")
+reason = run_hook(
+    bash(
+        "cat > unit <<EOF\n# copies it to ~/.config/app/managed.conf\nEOF\n"
+        "sed -i s/a/b/ justfile",
+        cwd=HOME + "/dev/work/proj",
+    )
+)
+check("a named private file's term is denied", reason, "`Zanzibar`")
+check(
+    "the denial names the file the term is in", reason, HOME + "/dev/work/proj/justfile"
+)
+check(
+    "the denial names the guarded path behind it",
+    reason,
+    "dotfiles at " + HOME + "/.config/app/managed.conf",
+)
+check(
+    "a term in the command itself is named as the command text",
+    run_hook(bash(f"echo Zanzibar > {SOURCE}/dot_x")),
+    "the command text",
+)
+
 # Terms list
 os.environ["DOTFILES_LEAK_TERMS"] = TMP + "/missing.txt"
 check(
