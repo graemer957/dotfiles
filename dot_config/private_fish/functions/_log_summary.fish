@@ -53,15 +53,20 @@ Focus on: $focus"
     # /resume never lists a session started by `claude -p`, even after it has
     # been resumed interactively, so the log carries the command to reopen it
     # (it outlives the scrollback across a reboot). Resuming launches with
-    # claude's full tool set (--tools binds only the launch that passes it).
+    # claude's full tool set (--tools binds only the launch that passes it),
+    # so it also takes the profile-independent hooks the fish `claude` wrapper
+    # would pass, since `env` bypasses the wrapper.
+    set -l shared ~/.claude/settings-shared-hooks.json
+    set -l shared_args
+    test -r $shared; and set shared_args --settings $shared
     test $rc -eq 0
-    and printf '\nResume: %s\n' (string join ' ' -- env $profile_env claude -r $session) >>$log
+    and printf '\nResume: %s\n' (string join ' ' -- env $profile_env claude $shared_args -r $session) >>$log
 
     # Asked only at an interactive prompt, and never after a failed summary.
     if test $rc -eq 0; and isatty stdin
         read -l -P 'Talk to Claude about this? [y/N] ' reply
         if string match -qir '^y(es)?$' -- $reply
-            env $profile_env claude -r $session
+            env $profile_env claude $shared_args -r $session
         end
     end
     return 0
