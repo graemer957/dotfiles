@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+
+# op_peek — what a 1Password item or field holds, never the value itself.
+#
+# For Claude sessions: whatever they print is kept in the session transcript,
+# and the op-secret-guard hook blocks every other `op` call that could print a
+# value. Each value is reduced to its length and shape inside this script, and
+# when op or jq fails only an error line comes out, never op's raw output.
+#
+#   op_peek <item> [--vault <vault>]
+#       one tab-separated line per field: label, type, section, reference,
+#       length, shape
+#   op_peek op://<vault>/<item>/[<section>/]<field>
+#       that field's length and shape
+set -uo pipefail
+
+me=${0##*/}
+usage="usage: $me <item> [--vault <vault>] | $me op://<vault>/<item>/[<section>/]<field>"
+die() { printf '%s: %s\n' "$me" "$1" >&2; exit 1; }
+
+# A value's shape, named from its form; both modes share it.
+SHAPE='def shape:
+  if . == "" then "empty"
+  elif startswith("sk-ant-oat") then "claude-oauth-token"
+  elif startswith("sk-ant-api") then "anthropic-api-key"
+  elif startswith("-----BEGIN") then "pem-block"
+  elif startswith("ssh-") then "ssh-public-key"
+  elif test("^https?://") then "url"
+  elif test("\\s") then "text"
+  else "single-word" end;'
+
+# op's own error goes to stderr as it is: it names the item or the failure,
+# never a value.
+peek_item() {
+    local json
+    json=$(op item get "$@" --format json) || die "op couldn't read the item (its reason is above)"
+    jq -r "$SHAPE"'
+        ["LABEL", "TYPE", "SECTION", "REFERENCE", "LENGTH", "SHAPE"],
+        (.fields[] | [
+            .label,
+            .type,
+            (.section.label // .section.id // "-"),
+            (.reference // "-"),
+            ((.value // "") | length | tostring),
+            ((.value // "") | shape)
+        ])
+        | @tsv' <<<"$json" 2>/dev/null \
+        || die "couldn't parse op's output; nothing of it printed"
+}
+
+# The value reaches jq on stdin, so it never sits in a process's arguments.
+peek_ref() {
+    local value
+    value=$(op read "$1") || die "op couldn't read $1 (its reason is above)"
+    printf '%s' "$value" | jq -Rrs "$SHAPE"'"length \(length), shape \(shape)"' 2>/dev/null \
+        || die "couldn't describe the value; nothing of it printed"
+}
+
+case ${1-} in
+    op://*)
+        (( $# == 1 )) || die "$usage"
+        peek_ref "$1" ;;
+    '' | -*)
+        die "$usage" ;;
+    *)
+        item=$1; shift
+        case $# in
+            0) peek_item "$item" ;;
+            2) [[ $1 == --vault ]] || die "$usage"
+               peek_item "$item" --vault "$2" ;;
+            *) die "$usage" ;;
+        esac ;;
+esac
