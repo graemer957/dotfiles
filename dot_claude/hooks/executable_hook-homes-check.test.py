@@ -109,6 +109,9 @@ with tempfile.TemporaryDirectory(prefix="hook-homes-test.") as root:
     layout(s={"hooks": registration(every), "//": "note", "$schema": "x"})
     check("fragment note and schema keys allowed", run_hook(NAMES), "")
 
+    layout(s={"hooks": registration(every), "effortLevel": "high"})
+    check("fragment effortLevel allowed", run_hook(NAMES), "")
+
     layout(w={"hooks": registration(every)})
     check(
         "Edit elsewhere is silent despite a finding",

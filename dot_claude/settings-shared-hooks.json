@@ -1,5 +1,6 @@
 {
-  "//": "HOOKS ONLY. This file loads via --settings (claude.fish), which OUTRANKS user/project/local settings for scalar keys — any other setting added here silently pins that value across every profile. List keys (hooks) merge additively, which is the point.",
+  "//": "HOOKS, PLUS effortLevel. This file loads via --settings (claude.fish), which OUTRANKS user/project/local settings for scalar keys — any other setting added here silently pins that value across every profile. effortLevel is here for that reason: in user settings Claude Code ignores a general effortLevel for Opus 5.5 and newer, so each new model would start at its own default. List keys (hooks) merge additively, which is the point.",
+  "effortLevel": "high",
   "hooks": {
     "PreToolUse": [
       {

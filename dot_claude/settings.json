@@ -65,11 +65,6 @@
     "cc-plugin-you-should-know@builtin": true
   },
   "feedbackSurveyRate": 0,
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "high"
-    }
-  },
   "tui": "fullscreen",
   "remoteControlAtStartup": false,
   "inputNeededNotifEnabled": true,

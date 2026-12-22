@@ -30,7 +30,8 @@ FILES = {
         HOME + "/.claude/settings-shared-hooks.json",
     ],
 }
-FRAGMENT_KEYS = {"hooks", "//", "$schema"}
+# effortLevel is pinned on purpose: the fragment's own note says why.
+FRAGMENT_KEYS = {"hooks", "//", "$schema", "effortLevel"}
 SETTINGS_TOKEN = re.compile(r"(?:\.claude|dot_claude)/settings[\w.-]*\.json\b")
 BARE_SETTINGS = re.compile(r"(?:^|[\s'\"=])settings[\w.-]*\.json\b")
 PROFILE_DIR = re.compile(r"(?:\.claude|dot_claude)/?(?:$|[\s'\";&|)])")
@@ -94,7 +95,7 @@ def findings():
                 if key not in FRAGMENT_KEYS:
                     out.append(
                         f"{path}: top-level key {key!r} pins that value across every "
-                        "profile; the fragment is hooks only"
+                        "profile; the fragment holds hooks and effortLevel only"
                     )
     for cmd, paths in where.items():
         if len(paths) > 1:
