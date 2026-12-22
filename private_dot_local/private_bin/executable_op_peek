@@ -12,6 +12,8 @@
 #       length, shape
 #   op_peek op://<vault>/<item>/[<section>/]<field>
 #       that field's length and shape
+# Tracing (`bash -x`) would print each value as it is assigned.
+set +x
 set -uo pipefail
 
 me=${0##*/}

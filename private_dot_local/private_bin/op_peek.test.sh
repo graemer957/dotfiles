@@ -48,6 +48,11 @@ check "item: unparseable output"     garbage 1 "couldn't parse"        -- claude
 check "item: op fails"               fail    1 "invalid PEM"           -- claude-x
 check "ref: length and shape"        read    0 '^length 24, shape claude-oauth-token$' -- 'op://P/x/add more/claude setup-token'
 check "ref: op fails"                fail    1 "couldn't read"         -- op://P/x/y
+# A caller tracing the script must not see the values it assigns.
+printf '#!/usr/bin/env bash\nexec bash -x "%s" "$@"\n' "$PEEK" >"$T/traced"
+chmod +x "$T/traced"
+PEEK=$T/traced check "item: under bash -x"  item 0 'claude-oauth-token'  -- claude-x
+PEEK=$T/traced check "ref: under bash -x"   read 0 '^length 24'          -- op://P/x/y
 check "usage: no args"               item    1 "op_peek: usage"       --
 check "usage: stray flag"            item    1 "op_peek: usage"       -- claude-x --reveal yes
 
