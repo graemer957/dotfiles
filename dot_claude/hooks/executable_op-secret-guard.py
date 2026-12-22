@@ -76,7 +76,9 @@ def main():
                         "field, run `op_peek op://<vault>/<item>/<field>`. `op item list`, "
                         "`op vault list` and `op whoami` stay allowed. A command that must "
                         "handle the value itself (writing it to a file, passing it to a "
-                        "tool) is Graeme's to run: hand it to him with what it does."
+                        "tool) is Graeme's to run in his own terminal: hand it to him with "
+                        "what it does, never as a `!` command, whose output lands in this "
+                        "transcript too."
                     ),
                 }
             }
