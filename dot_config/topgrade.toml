@@ -6,7 +6,9 @@
 # chezmoi:          applies unseen; reviewed by hand (`chezmoi update -vn`, apply).
 # vim:              would `Lazy! sync` and rewrite lazy-lock.json; see the restore command below.
 # self_update:      the binary is cargo-managed; the Cargo step upgrades it with everything else.
-disable = ["node", "pnpm", "yarn", "cargo", "gcloud", "chezmoi", "vim", "self_update"]
+# github_cli_skills: no skills are installed from GitHub. Update any that are by hand
+#                   (`gh skill update`): a skill is instructions Claude follows.
+disable = ["node", "pnpm", "yarn", "cargo", "gcloud", "chezmoi", "vim", "self_update", "github_cli_skills"]
 
 # Every package-manager prompt gets its -y / --noconfirm: the log is the
 # review, not the prompt. On Arch this also skips paru's PKGBUILD review.
