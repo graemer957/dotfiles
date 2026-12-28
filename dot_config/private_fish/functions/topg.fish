@@ -8,8 +8,11 @@ function topg --description 'Run topgrade, logging the session to ~/Documents/sy
     # topgrade treats an unparseable config as absent: one red line, exit 0,
     # then a full run on built-in defaults. Any mention of the config file in
     # a dry run is a load error; a healthy run never names it (unless -v).
-    set -l probe (topgrade -n --only rustup 2>&1)
-    if string match -q '*topgrade.toml*' $probe
+    # The probe's output is captured, so topgrade's "Breaking Changes" prompt
+    # (first run of a major version) would wait here unseen: skip it, and the
+    # real run below shows it. `--` because an output line can start with `-`.
+    set -l probe (TOPGRADE_SKIP_BRKC_NOTIFY=true topgrade -n --only rustup 2>&1)
+    if string match -q -- '*topgrade.toml*' $probe
         printf '%s\n' $probe >&2
         return 1
     end
