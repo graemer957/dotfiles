@@ -5,7 +5,8 @@
 # gcloud:           distro package (paru/dnf); the step would write into its files.
 # chezmoi:          applies unseen; reviewed by hand (`chezmoi update -vn`, apply).
 # vim:              would `Lazy! sync` and rewrite lazy-lock.json; see the restore command below.
-disable = ["node", "pnpm", "yarn", "cargo", "gcloud", "chezmoi", "vim"]
+# self_update:      the binary is cargo-managed; the Cargo step upgrades it with everything else.
+disable = ["node", "pnpm", "yarn", "cargo", "gcloud", "chezmoi", "vim", "self_update"]
 
 # Every package-manager prompt gets its -y / --noconfirm: the log is the
 # review, not the prompt. On Arch this also skips paru's PKGBUILD review.
@@ -16,9 +17,6 @@ assume_yes = true
 # steps below fail on purpose as a signal, so the retry prompt would fire every
 # run.
 ask_retry = false
-
-# The binary is cargo-managed; the Cargo step upgrades it with everything else.
-no_self_update = true
 
 [commands]
 # Replaces the built-in cargo step, which cannot pass --cooldown or configure
