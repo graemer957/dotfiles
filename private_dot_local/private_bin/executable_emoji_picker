@@ -11,6 +11,7 @@ set -euo pipefail
 readonly EMOJIS=/usr/share/rofi-emoji/all_emojis.txt
 readonly ADAPTER=/usr/share/rofi-emoji/clipboard-adapter.sh
 readonly PICKS="${XDG_STATE_HOME:-$HOME/.local/state}/emoji_picks"
+readonly LIST="${XDG_CACHE_HOME:-$HOME/.cache}/emoji_picker_list"
 
 # Hyprland starts this with no terminal, so errors go to a notification.
 warn() {
@@ -59,15 +60,16 @@ for dep in gawk rofi; do
 done
 [[ -r $EMOJIS && -r $ADAPTER ]] || die "rofi-emoji is not installed"
 
-mkdir -p "${PICKS%/*}"
+mkdir -p "${PICKS%/*}" "${LIST%/*}"
 touch "$PICKS"
 
-# shellcheck disable=SC2310,SC2311  # one command, so its status is the result
-list=$(build_list) || die "could not build the emoji list"
+# The plugin only accepts a regular file here, so a pipe such as <(...) fails.
+# shellcheck disable=SC2310  # one command, so its status is the result
+build_list >"$LIST" || die "could not build the emoji list"
 
 # rofi exits non-zero when cancelled.
 pick=$(rofi -modi emoji -show emoji -emoji-mode stdout \
-  -emoji-file <(printf '%s\n' "$list")) || exit 0
+  -emoji-file "$LIST") || exit 0
 [[ -n $pick ]] || exit 0
 
 printf '%s\n' "$pick" >>"$PICKS" || warn "could not record $pick"
