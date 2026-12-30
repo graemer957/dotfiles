@@ -3,8 +3,8 @@ name: chezmoi-commits
 description: >-
   Split the pending changes in the chezmoi source tree into small, distinct
   commits with house-style subjects — one theme per commit, subject only —
-  and hand back a table of the proposed commits for approval before any
-  commit lands. Use on /chezmoi-commits after editing dotfiles, skills,
+  hand back a table of the proposed commits for approval, then commit and
+  push them on the go. Use on /chezmoi-commits after editing dotfiles, skills,
   rules or hooks that chezmoi manages, or from /le for the files the
   session wrote.
 disable-model-invocation: true
@@ -69,9 +69,11 @@ the log and this list disagree, the log wins.
    `HEAD` and every untracked file in full (a binary by its size). A
    session-scoped run passes as arguments those of its source paths that
    `git status` shows pending (`chezmoi source-path <target>` for a file
-   written at its live path). On the staged refusal (exit 1), stop and hand
-   its message back, since the staged rows may be another run's awaiting
-   commit; on a path error (exit 2), drop that path and re-run.
+   written at its live path). The listing opens with any commits not yet
+   pushed, which this run's push would publish too. On the staged refusal
+   (exit 1), stop and hand its message back, since the staged rows may be
+   another run's awaiting commit; on a path error (exit 2), drop that path
+   and re-run.
 2. Group hunks into themes, not by directory or file. Order the themes so
    each commit leaves the tree coherent: a function before the alias that
    calls it. A file whose hunks serve two themes is split at commit time, by
@@ -100,7 +102,14 @@ the log and this list disagree, the log wins.
    4. Commits are signed through the 1Password agent, so run each in the
       foreground and wait for its prompt; a failed prompt leaves `HEAD`
       unchanged, so stop and hand that row back.
-5. Close with `git -C <src> log --oneline -<rows>`.
+5. Once every row has landed, run `git -C <src> push`, since the go on the
+   table covers the push. A go that says commit only skips it, and so does
+   a run that handed a row back, since the user may want that row fixed
+   before the rest is public. If the push fails, stop and hand back git's
+   message: a rejected one means another machine pushed first, and how to
+   combine the two is the user's call.
+6. Close with `git -C <src> log --oneline -<rows>` and whether the push
+   went through.
 
 ## Output format
 
@@ -110,8 +119,12 @@ the log and this list disagree, the log wins.
 | 1 | Add `cargo_targets` to size `target/` dirs | `cargo_targets.fish` |
 | 2 | Gate `rsync` and download-to-file writes | `executable_bcp-instruction-gate.py` + its test |
 
-Commit in this order?
+The push also publishes 1 earlier commit: Fix `emoji_picker` for `rofi-emoji` 4.2
+
+Commit in this order and push?
 ```
+
+The line under the table names the unpushed commits `pending.sh` listed, and is left out when there are none: the repo is public, so the table is the user's last look before publishing.
 
 Files by basename — widen to a parent only when two would otherwise render alike; `git add` in step 4 still takes the full source path. A row past four files names the ones the subject is about and counts the rest (`+ 7 scripts it flags`). The question closes the hand-back; an ordering that needs a paragraph after it is a grouping to revisit.
 
@@ -124,7 +137,8 @@ A file split across rows carries `(part)` after its name in each.
 - Don't `chezmoi apply` or `chezmoi add`: syncing source and live files is
   the user's step, before or after the commits, and no hook blocks either,
   since a session outside this skill runs `chezmoi add` on a file it creates.
-- Don't push; the remote moves on an explicit ask.
+- Don't push without the go on the table, and don't pull, rebase or
+  force-push to get a push through.
 - Don't amend or rebase to fix a grouping after the fact: a wrong commit is
   followed by a correcting one, or reverted by the user. When the user asks
   to fold a change into an unpushed `HEAD`, amend it with `git -C <src>

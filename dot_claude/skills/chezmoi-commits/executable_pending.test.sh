@@ -130,6 +130,20 @@ out=$("$SCRIPT" base.txt); status=$?
 check "a deleted file runs" "0" "$status"
 check "a deleted file is listed" "1" "$(grep -c '^ D base.txt$' <<<"$out")"
 
+new_case
+echo changed >"$CASE_REPO/base.txt"
+out=$("$SCRIPT"); status=$?
+check "no upstream still runs" "0" "$status"
+check "no upstream lists no unpushed commits" "0" "$(grep -c 'not yet pushed' <<<"$out")"
+git init -q --bare "$CASE_REPO.git"
+git -C "$CASE_REPO" remote add origin "$CASE_REPO.git"
+git -C "$CASE_REPO" push -q -u origin main
+out=$("$SCRIPT")
+check "nothing unpushed prints no header" "0" "$(grep -c 'not yet pushed' <<<"$out")"
+git -C "$CASE_REPO" commit -q --allow-empty -m 'Earlier work'
+out=$("$SCRIPT" base.txt)
+check "an unpushed commit is listed on a path run" "Earlier work" "$(sed -n '/^=== not yet pushed ===$/{n;s/^[^ ]* //p}' <<<"$out")"
+
 echo
 echo "$PASS passed, $FAIL failed"
 (( FAIL == 0 ))

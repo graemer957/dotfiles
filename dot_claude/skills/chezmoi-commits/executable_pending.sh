@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Print everything pending in the chezmoi source tree: status, the diff
+# Print everything pending in the chezmoi source tree: any commits not yet
+# on the upstream, as last fetched or pushed, then status, the diff
 # against HEAD (staged and unstaged) with each file's hunks numbered as
 # `git diff HEAD -- <file>` counts them, and each untracked file in full,
 # or its size when it is binary.
@@ -41,6 +42,14 @@ for path in "$@"; do
 done
 
 git rev-parse HEAD >"$(git rev-parse --git-path chezmoi-commits-base)"
+
+# Unpushed commits go out with the run's own push, whichever paths it names.
+if git rev-parse --verify --quiet '@{upstream}' >/dev/null; then
+    unpushed=$(git log --format='%h %s' '@{upstream}..HEAD')
+    if [[ -n $unpushed ]]; then
+        printf '=== not yet pushed ===\n%s\n\n' "$unpushed"
+    fi
+fi
 
 git status --short -- "$@"
 echo
